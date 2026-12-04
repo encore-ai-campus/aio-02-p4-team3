@@ -1,5 +1,7 @@
 .env
 credentials/
 n8n_data/
+local-files/*
+!local-files/.gitkeep
 *.log
 .DS_Store
