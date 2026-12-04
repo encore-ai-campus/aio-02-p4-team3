@@ -34,7 +34,7 @@ ConnectJob은 사용자의 자연어 질의를 n8n Hosted Chat으로 받아 기�
 | PM | 최경락 | 공통 계약, 전체 통합, 실행 환경, 최종 검수 |
 | BE1 | 백승주 | Main Agent, Hosted Chat, Tavily, 결과 통합 |
 | BE2 | 박동준 | 기업·재무 조회, 유사 기업 분석, 기업 DB |
-| BE3 | 노지훈 | 채용공고 생성·수집, 임베딩, 벡터 검색, 추천 |
+| BE3 | 노지훈 | BE2가 1회 생성한 공고의 수집·정규화, 임베딩, 벡터 검색, 추천 |
 
 ## 2. 현재 구현 범위 및 상태
 
@@ -42,7 +42,7 @@ ConnectJob은 사용자의 자연어 질의를 n8n Hosted Chat으로 받아 기�
 |---|---|---|---|
 | BE1 Main | `workflows/be1-main-skeleton.json` | Chat 입력부터 응답까지의 메인 흐름 | LLM Credential과 Tool Workflow ID 설정 필요 |
 | BE2 Company | `workflows/be2-company-agent-skeleton.json` | 기업정보·재무·유사기업 분기 | API·DB 로직은 Placeholder |
-| BE3 Job RAG | `workflows/be3-job-rag-skeleton.json` | 검색·생성·수집·임베딩 분기 | 실제 RAG 로직은 Placeholder |
+| BE3 Job RAG | `workflows/be3-job-rag-skeleton.json` | 검색·수집·정규화·임베딩 분기 | 실제 RAG 로직은 Placeholder |
 | Tavily | BE1의 `웹 검색 도구 (Tavily 연결 자리)` | Workflow Tool 연결 자리 | HTTP Request 기반 Sub-workflow 추가 필요 |
 
 현재 JSON은 n8n으로 Import할 수 있는 구조와 연결 뼈대를 제공하지만, 모든 외부 Credential과 실제 업무 로직이 연결된 실행 완성본은 아니다.
@@ -120,7 +120,6 @@ BE1의 `입력 정규화` 노드는 Chat Trigger의 `chatInput` 또는 일반 �
 | BE2 | `financial_analysis` | 재무정보 조회·분석 |
 | BE2 | `similar_companies` | 유사 기업 검색 |
 | BE3 | `search` | 채용공고 검색·추천 |
-| BE3 | `generate` | 교육용 가상 공고 생성 |
 | BE3 | `ingest` | HTML 수집·정규화·임베딩·적재 |
 
 현재 BE2·BE3는 `operation`이 없으면 질의에 포함된 한글 키워드로 임시 판별한다. 실제 구현에서는 BE1 Agent 또는 명시적인 입력 필드로 작업 유형을 전달한다.
@@ -151,7 +150,7 @@ BE1의 `입력 정규화` 노드는 Chat Trigger의 `chatInput` 또는 일반 �
   "workflow_id": "BE3-AGENT",
   "data": null,
   "warnings": [
-    "BE3는 현재 스켈레톤 상태입니다. 실제 생성·수집·임베딩·검색 로직을 연결해야 합니다."
+    "BE3는 현재 스켈레톤 상태입니다. 실제 수집·정규화·임베딩·검색 로직을 연결해야 합니다."
   ],
   "evidence": [],
   "error": {
@@ -316,14 +315,11 @@ flowchart LR
     T[Sub-workflow 입력 받기] --> N[입력 정규화 및\n작업 유형 확인]
     N --> S{채용공고 검색\n요청인가?}
     S -->|예| SL[채용공고 검색\n로직 자리]
-    S -->|아니오| G{가상 공고 생성\n요청인가?}
-    G -->|예| GL[가상 채용공고 생성\n로직 자리]
-    G -->|아니오| I{수집·적재\n요청인가?}
+    S -->|아니오| I{수집·적재\n요청인가?}
     I -->|예| H[HTML 수집·정규화\n로직 자리]
     H --> E[청킹·임베딩·벡터\n적재 로직 자리]
     I -->|아니오| R[BE3 공통 응답 만들기]
     SL --> R
-    GL --> R
     E --> R
 ```
 
@@ -332,11 +328,9 @@ flowchart LR
 | 실제 노드명 | 역할 | 구현 예정 내용 |
 |---|---|---|
 | `Sub-workflow 입력 받기` | BE1 입력 수신 | Execute Workflow Trigger |
-| `입력 정규화 및 작업 유형 확인` | 작업 유형 결정 | `search`, `generate`, `ingest` |
+| `입력 정규화 및 작업 유형 확인` | 작업 유형 결정 | `search`, `ingest` |
 | `채용공고 검색 요청인가?` | 검색 분기 | 자연어 공고 검색 여부 확인 |
 | `채용공고 검색 로직 자리` | 공고 검색 | Metadata 필터 + Vector Search |
-| `가상 공고 생성 요청인가?` | 생성 분기 | 교육용 공고 생성 여부 확인 |
-| `가상 채용공고 생성 로직 자리` | 공고 생성 | JSON·HTML 생성 |
 | `수집·적재 요청인가?` | 적재 분기 | 수집·임베딩 요청 여부 확인 |
 | `HTML 수집·정규화 로직 자리` | 원문 정리 | HTML 수집, 본문 추출, 정규화 |
 | `청킹·임베딩·벡터 적재 로직 자리` | RAG 적재 | 청킹, 임베딩 생성, pgvector 저장 |
@@ -344,7 +338,8 @@ flowchart LR
 
 ### 8.3 BE3 데이터 원칙
 
-- 교육용 가상 공고에는 가상 데이터임을 표시한다.
+- BE2가 1회 생성한 교육용 공고 JSON·HTML 또는 외부 HTML을 입력으로 받는다.
+- 모든 공고에는 교육용 가상 데이터 여부를 표시한다.
 - 공고 식별자는 `job_id`와 `content_hash`를 함께 사용한다.
 - 검색 조건은 직무, 경력, 지역, 고용형태, 모집 상태를 지원한다.
 - 검색 결과에는 원문 링크, 추천 근거, 유사도 점수를 포함한다.
@@ -423,7 +418,7 @@ flowchart LR
 
 ### 13.3 BE3
 
-- [ ] 교육용 가상 공고 JSON·HTML 생성
+- [ ] BE2의 1회 생성 공고 JSON·HTML 입력 계약 확인
 - [ ] HTML 수집·정규화 구현
 - [ ] 청킹 기준 확정
 - [ ] 임베딩 모델과 차원 확정

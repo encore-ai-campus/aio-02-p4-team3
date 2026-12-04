@@ -16,7 +16,6 @@ mock/
 │   ├── be2-financial-analysis.json
 │   ├── be2-similar-companies.json
 │   ├── be3-job-search.json
-│   ├── be3-job-generate.json
 │   └── be3-job-ingest.json
 ├── expected/
 │   ├── be2-placeholder-response.json  # 기업 분석 성공 응답 예시
@@ -77,7 +76,6 @@ BE1이 BE2·BE3를 호출할 때 기본적으로 아래 구조를 사용한다.
 | BE2 | `financial_analysis` | 재무정보 조회·분석 |
 | BE2 | `similar_companies` | 유사 기업 검색 |
 | BE3 | `search` | 채용공고 검색·추천 |
-| BE3 | `generate` | 교육용 가상 공고 생성 |
 | BE3 | `ingest` | HTML 수집·정규화·임베딩·적재 |
 
 ## 공통 출력 계약

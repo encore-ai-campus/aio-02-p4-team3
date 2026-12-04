@@ -22,7 +22,7 @@
 | Vector search | Supabase pgvector |
 | Web search | Tavily Search |
 | 기업·재무 데이터 | 금융위원회 기업정보 API 계열 사용 예정 |
-| 채용공고 | 교육용 가상 HTML |
+| 채용공고 | BE2가 1회 생성한 교육용 가상 HTML/JSON |
 | 배포 | 로컬 n8n 또는 Docker |
 | 제외 | 별도 프론트엔드, 별도 백엔드 API 서버 |
 
@@ -41,7 +41,8 @@ flowchart LR
 
 - BE1은 사용자 질의 해석, 라우팅, 응답 통합을 담당한다.
 - BE2는 기업·재무 도메인과 전체 DB 스키마·권한·마이그레이션을 관리한다.
-- BE3는 채용공고 생성·수집·임베딩·RAG 검색을 담당한다.
+- BE2는 교육용 가상 채용공고 JSON·HTML을 초기 데이터로 1회 생성한다.
+- BE3는 전달받은 채용공고의 수집·정규화·임베딩·RAG 검색을 담당한다.
 - BE2와 BE3는 n8n Sub-workflow로 제공하고, BE1은 Tool 형태로 호출한다.
 
 ## 3. 역할과 책임
@@ -50,8 +51,8 @@ flowchart LR
 |---|---|---|---|
 | PM | Technical PM / Infrastructure | 전체 아키텍처, n8n 실행 환경, 공통 계약, BE1 노드 뼈대, Mock·샘플 데이터, 통합 QA | 각 BE의 세부 구현 대행 |
 | BE1 | Core Agent | Hosted Chat, Core Agent, Tavily 기본 검색, 대화 메모리, BE2·BE3 호출, 최종 응답·오류 처리 | 기업 API·DB 스키마 구현, RAG 인덱싱 구현 |
-| BE2 | Company Research / DB Owner | 기업·재무 API, 기업 분석, 유사 기업 검색, DB 구조·운영 결정 및 관리, 기업 데이터 적재 | 채용공고 크롤링·RAG 구현 |
-| BE3 | Job RAG | 가상 공고 생성, HTML 수집·정규화, 청킹·임베딩·벡터 검색, 공고 추천 Agent | DB 구조 변경, 기업·재무 API 구현 |
+| BE2 | Company Research / DB Owner | 기업·재무 API, 기업 분석, 유사 기업 검색, DB 구조·운영 결정 및 관리, 기업 데이터 적재, 교육용 가상 공고 1회 생성 | 채용공고 크롤링·RAG 구현 |
+| BE3 | Job RAG | BE2가 제공한 공고의 HTML 수집·정규화, 청킹·임베딩·벡터 검색, 공고 추천 Agent | 공고 생성, DB 구조 변경, 기업·재무 API 구현 |
 
 ### 책임 경계
 
@@ -122,9 +123,10 @@ BE2가 미연동·실패하면 Tavily 결과와 한계를 반환한다. BE3가 �
 필수 Sub-workflow:
 
 - `BE3-AGENT`: 자연어 공고 검색·추천
-- `JOB-GENERATE`: 교육용 가상 채용공고 JSON·HTML 생성
 - `JOB-CRAWL-INGEST`: HTML 수집·정규화·청킹·임베딩·적재
 - `JOB-SEARCH`: Metadata 필터 + Vector Search
+
+교육용 가상 공고 JSON·HTML은 BE2가 초기 데이터 준비 단계에서 1회 생성하고, BE3는 이를 `JOB-CRAWL-INGEST`의 입력으로 사용한다.
 
 필수 기능:
 
@@ -220,7 +222,7 @@ Mock은 실제 모듈과 동일한 공통 JSON 입출력을 반환해야 하며,
 - BE2의 기업 기본정보·재무정보 조회 및 분석
 - 기업 식별자 기준 중복 방지
 - BE2의 DB 구조·운영 결정 및 관리
-- BE3의 가상 공고 생성 및 HTML 수집
+- BE2가 1회 생성한 가상 공고의 HTML 수집
 - 공고 정규화·청킹·임베딩·pgvector 적재
 - Metadata 조건과 자연어 기반 공고 검색
 - 신규·변경·마감 공고 처리

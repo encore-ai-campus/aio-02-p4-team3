@@ -47,11 +47,10 @@ BE1은 Chat Model Credential과 Tavily/BE2/BE3 Workflow Tool ID를 설정해야 
 
 ### BE3 채용공고 RAG
 
-`Sub-workflow 입력 받기` → `입력 정규화 및 작업 유형 확인` → 검색/가상 공고 생성/수집·적재 분기 → `BE3 공통 응답 만들기`
+`Sub-workflow 입력 받기` → `입력 정규화 및 작업 유형 확인` → 검색/수집·적재 분기 → `BE3 공통 응답 만들기`
 
 - 검색 분기: metadata 필터와 벡터 검색을 넣는 자리
-- 가상 공고 생성 분기: 교육용 공고 JSON·HTML 생성 로직을 넣는 자리
-- 수집·적재 분기: HTML 정규화 → 청킹 → 임베딩 → 벡터 DB 적재 순서의 자리
+- 수집·적재 분기: BE2가 1회 생성한 JSON·HTML 또는 외부 HTML을 정규화 → 청킹 → 임베딩 → 벡터 DB에 적재
 
 ## 파일 이름 규칙
 

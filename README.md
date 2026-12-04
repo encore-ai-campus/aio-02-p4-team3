@@ -26,8 +26,8 @@ n8n은 [http://localhost:5678](http://localhost:5678)에서 실행됩니다.
 |---|---|---|
 | PM | 최경락 | 전체 구조, 공통 계약, 실행 환경, 통합 및 최종 검수 |
 | BE1 | 백승주 | Core Agent, Hosted Chat, Tavily 검색, 대화 흐름 및 결과 통합 |
-| BE2 | 박동준 | 기업·재무 정보 조회, 기업 분석, DB 구조 및 데이터 관리 |
-| BE3 | 노지훈 | 채용공고 생성·수집, 임베딩, 벡터 검색 및 공고 추천 |
+| BE2 | 박동준 | 기업·재무 정보 조회, 기업 분석, DB 구조 및 데이터 관리, 교육용 공고 1회 생성 |
+| BE3 | 노지훈 | 채용공고 수집·정규화, 임베딩, 벡터 검색 및 공고 추천 |
 
 ## 현재 저장소 구성
 
@@ -71,7 +71,7 @@ ConnectJob/
 - BE2·BE3 실제 API·DB 연동
 - Supabase 스키마와 실제 Credential
 - 기업·재무 API 연동
-- 채용공고 생성·수집·임베딩·검색 로직
+- 채용공고 수집·정규화·임베딩·검색 로직
 
 ## 산출물 초안
 
@@ -104,7 +104,7 @@ flowchart LR
 
 - **BE1 (Core Agent)**: 사용자 질의 해석, 라우팅, 응답 통합
 - **BE2 (Company Research)**: 기업·재무 도메인 처리, 전체 DB 스키마·권한·마이그레이션 관리
-- **BE3 (Job RAG)**: 채용공고 생성·수집·임베딩·RAG 검색
+- **BE3 (Job RAG)**: BE2가 1회 생성한 공고의 수집·정규화·임베딩·RAG 검색
 - BE2와 BE3는 n8n Sub-workflow로 제공되고, BE1이 Tool 형태로 호출합니다.
 
 ### 라우팅 기준
@@ -129,7 +129,7 @@ BE2가 미연동·실패하면 Tavily 결과와 한계를 반환하고, BE3가 �
 | Vector Search | Supabase pgvector |
 | Web Search | Tavily Search |
 | 기업·재무 데이터 | 금융위원회 기업정보 API 계열 (예정) |
-| 채용공고 | 교육용 가상 HTML |
+| 채용공고 | BE2가 1회 생성한 교육용 가상 HTML/JSON |
 | 배포 | 로컬 n8n 또는 Docker |
 
 ## 구현 예정 워크플로우
@@ -159,9 +159,10 @@ Hosted Chat 입력 → 입력 정규화·`trace_id` 생성 → AI Agent(의도 �
 | Sub-workflow | 역할 |
 |---|---|
 | `BE3-AGENT` | 자연어 공고 검색 · 추천 |
-| `JOB-GENERATE` | 교육용 가상 채용공고 JSON·HTML 생성 |
 | `JOB-CRAWL-INGEST` | HTML 수집 · 정규화 · 청킹 · 임베딩 · 적재 |
 | `JOB-SEARCH` | Metadata 필터 + Vector Search |
+
+가상 공고 JSON·HTML 생성은 BE2가 초기 데이터 준비 단계에서 1회 수행한다. BE3는 전달받은 공고를 적재하고 검색·추천하는 역할만 담당한다.
 
 - 모든 공고에 교육용 가상 데이터임을 표시
 - `job_id` + `content_hash` 기반 중복 방지, 신규·변경·마감 공고 증분 처리
