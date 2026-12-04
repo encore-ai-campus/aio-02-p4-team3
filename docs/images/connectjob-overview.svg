@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 960 720" role="img" aria-labelledby="title desc">
+  <title id="title">ConnectJob 서비스 구조 애니메이션</title>
+  <desc id="desc">사용자 질문이 n8n Hosted Chat과 질의 오케스트레이터를 거쳐 기업·재무 분석과 채용공고 RAG로 분기되는 ConnectJob 구조</desc>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1220"/>
+      <stop offset="100%" stop-color="#172554"/>
+    </linearGradient>
+    <linearGradient id="orchestrator" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ec4899"/>
+      <stop offset="100%" stop-color="#8b5cf6"/>
+    </linearGradient>
+    <linearGradient id="company" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#06b6d4"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+    <linearGradient id="job" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22c55e"/>
+      <stop offset="100%" stop-color="#0d9488"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <style>
+      .title { font: 700 34px Arial, sans-serif; fill: #f8fafc; letter-spacing: 1px; }
+      .subtitle { font: 400 15px Arial, sans-serif; fill: #cbd5e1; letter-spacing: 2px; }
+      .label { font: 700 17px Arial, sans-serif; fill: #f8fafc; text-anchor: middle; }
+      .small { font: 400 12px Arial, sans-serif; fill: #dbeafe; text-anchor: middle; }
+      .edge { fill: none; stroke: #64748b; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 8 10; animation: dash 7s linear infinite; }
+      .node { stroke: #e2e8f0; stroke-opacity: .24; stroke-width: 1.5; }
+      .pulse { animation: pulse 2.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+      .packet { fill: #fbbf24; filter: url(#glow); }
+      @keyframes dash { to { stroke-dashoffset: -126; } }
+      @keyframes pulse { 0%, 100% { opacity: .86; } 50% { opacity: 1; } }
+    </style>
+    <path id="path-user" d="M480 142 L480 190"/>
+    <path id="path-orchestrator" d="M480 280 L480 330"/>
+    <path id="path-company" d="M420 422 C350 470 280 490 280 545"/>
+    <path id="path-job" d="M540 422 C610 470 680 490 680 545"/>
+  </defs>
+
+  <rect width="960" height="720" rx="28" fill="url(#background)"/>
+  <circle cx="115" cy="110" r="92" fill="#4f46e5" opacity=".12"/>
+  <circle cx="850" cy="610" r="150" fill="#0ea5e9" opacity=".09"/>
+
+  <text x="480" y="50" class="title" text-anchor="middle">ConnectJob</text>
+  <text x="480" y="78" class="subtitle" text-anchor="middle">NATURAL LANGUAGE → MULTI-AGENT WORKFLOW</text>
+
+  <g class="edge">
+    <use xlink:href="#path-user"/>
+    <use xlink:href="#path-orchestrator"/>
+    <use xlink:href="#path-company"/>
+    <use xlink:href="#path-job"/>
+    <path d="M280 610 L680 610"/>
+  </g>
+
+  <g class="pulse">
+    <rect class="node" x="330" y="95" width="300" height="48" rx="24" fill="#334155"/>
+    <text x="480" y="124" class="label">사용자 자연어 질문</text>
+  </g>
+
+  <g class="pulse">
+    <rect class="node" x="330" y="190" width="300" height="90" rx="18" fill="#475569"/>
+    <text x="480" y="222" class="label">n8n Hosted Chat</text>
+    <text x="480" y="247" class="small">질의 입력 · 세션 시작</text>
+  </g>
+
+  <g class="pulse">
+    <rect class="node" x="270" y="330" width="420" height="92" rx="20" fill="url(#orchestrator)"/>
+    <text x="480" y="365" class="label">질의 오케스트레이터</text>
+    <text x="480" y="391" class="small">의도 분류 · 라우팅 · Tavily 검색 · 결과 통합</text>
+  </g>
+
+  <g class="pulse">
+    <rect class="node" x="110" y="545" width="340" height="95" rx="20" fill="url(#company)"/>
+    <text x="280" y="580" class="label">기업·재무 분석 에이전트</text>
+    <text x="280" y="607" class="small">기업 조회 · 재무 분석 · 초기 공고 1회 생성</text>
+  </g>
+
+  <g class="pulse">
+    <rect class="node" x="510" y="545" width="340" height="95" rx="20" fill="url(#job)"/>
+    <text x="680" y="580" class="label">채용공고 RAG 에이전트</text>
+    <text x="680" y="607" class="small">수집 · 정규화 · 임베딩 · 벡터 검색</text>
+  </g>
+
+  <g class="pulse">
+    <rect class="node" x="350" y="650" width="260" height="42" rx="21" fill="#1e293b"/>
+    <text x="480" y="677" class="label" font-size="14">Supabase PostgreSQL + pgvector</text>
+  </g>
+
+  <circle class="packet" r="6">
+    <animateMotion dur="3.2s" repeatCount="indefinite"><mpath xlink:href="#path-user"/></animateMotion>
+  </circle>
+  <circle class="packet" r="6">
+    <animateMotion dur="4.8s" begin=".6s" repeatCount="indefinite"><mpath xlink:href="#path-orchestrator"/></animateMotion>
+  </circle>
+  <circle class="packet" r="6">
+    <animateMotion dur="5.5s" begin="1.2s" repeatCount="indefinite"><mpath xlink:href="#path-company"/></animateMotion>
+  </circle>
+  <circle class="packet" r="6">
+    <animateMotion dur="5.5s" begin="2s" repeatCount="indefinite"><mpath xlink:href="#path-job"/></animateMotion>
+  </circle>
+</svg>
