@@ -255,7 +255,7 @@ n8n: [http://localhost:5678](http://localhost:5678)
 
 ```text
 ConnectJob/
-├── compose.yaml                         # Docker Compose 실행 환경
+├── compose.yml                           # Docker Compose 실행 환경
 ├── .env.example                         # 환경변수 예시
 ├── docs/
 │   ├── images/connectjob-overview.svg   # README 서비스 구조 애니메이션
