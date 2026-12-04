@@ -232,7 +232,7 @@ docker compose up -d
 
 n8n: [http://localhost:5678](http://localhost:5678)
 
-환경변수 설명과 실행 순서는 [로컬 실행 가이드](docs/LOCAL_SETUP.md)를 참고하세요.
+환경변수 설명과 실행 순서는 [로컬 실행 가이드](docs/local-setup.md)를 참고하세요.
 
 <br>
 
@@ -245,7 +245,7 @@ n8n: [http://localhost:5678](http://localhost:5678)
 관련 자료:
 
 - [ConnectJob PRD](docs/ConnectJob_PRD.md)
-- [로컬 실행 가이드](docs/LOCAL_SETUP.md)
+- [로컬 실행 가이드](docs/local-setup.md)
 - [워크플로우 관리 가이드](workflows/README.md)
 - [Mock 인터페이스 및 테스트 가이드](mock/README.md)
 
@@ -260,7 +260,7 @@ ConnectJob/
 ├── docs/
 │   ├── images/connectjob-overview.svg   # README 서비스 구조 애니메이션
 │   ├── ConnectJob_PRD.md                # 요구사항 정의
-│   ├── LOCAL_SETUP.md                   # 로컬 실행 가이드
+│   ├── local-setup.md                   # 로컬 실행 가이드
 │   └── *_Draft.md                       # 설계서·실행 결과서
 ├── mock/                                # 공통 계약·입력·응답·시나리오
 └── workflows/                           # n8n 워크플로우 정의

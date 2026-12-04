@@ -444,3 +444,17 @@ flowchart LR
 - 기업·재무 분석 스켈레톤: `workflows/be2-company-agent-skeleton.json`
 - 채용공고 RAG 스켈레톤: `workflows/be3-job-rag-skeleton.json`
 - 워크플로우 관리 규칙: `workflows/README.md`
+
+## TODO: 추가 반영 항목
+
+### TODO-01. 실제 Credential 및 Workflow ID 연결 결과
+
+### TODO-02. 질의 오케스트레이터 실제 실행 화면
+
+### TODO-03. 기업·재무 분석 에이전트 실제 API·DB 연동 결과
+
+### TODO-04. 채용공고 RAG 에이전트 실제 HTML·DB·임베딩 연동 결과
+
+### TODO-05. 통합 테스트 및 오류 처리 결과
+
+### TODO-06. 최종 노드 구성과 운영 설정
