@@ -41,6 +41,12 @@ ConnectJob/
 │   ├── 01_NoCode_Workflow_Design_Draft.md
 │   ├── 02_RAG_Architecture_Design_Draft.md
 │   └── 03_Workflow_Execution_Result_Draft.md
+├── mock/
+│   ├── README.md             # 공통 계약과 Mock 사용 가이드
+│   ├── common-input-contract.json
+│   ├── common-output-contract.json
+│   ├── inputs/               # BE2·BE3 호출 입력 예시
+│   └── expected/             # 예상 응답 예시
 └── workflows/
     ├── README.md             # 워크플로우 관리 규칙
     ├── be1-main-skeleton.json # BE1 Main Workflow 뼈대

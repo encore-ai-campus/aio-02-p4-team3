@@ -1,0 +1,34 @@
+{
+  "ok": true,
+  "trace_id": "trace-scenario-001",
+  "workflow_id": "BE2-AGENT",
+  "data": {
+    "company_analysis": {
+      "company_name": "삼성전자",
+      "industry": "전자·정보통신",
+      "summary": "삼성전자는 반도체와 모바일·가전 사업을 운영하는 글로벌 전자 기업이다.",
+      "financial_summary": {
+        "revenue_trend": "최근 3개년 매출은 회복세를 보이는 것으로 가정한다.",
+        "operating_profit_trend": "반도체 업황에 따라 변동성이 있는 것으로 가정한다."
+      },
+      "fit_points_for_backend_applicant": [
+        "대규모 서비스와 데이터 처리 경험을 쌓을 수 있음",
+        "서버·클라우드·분산 시스템 관련 직무 확장 가능성"
+      ]
+    }
+  },
+  "warnings": [
+    "본 응답의 기업·재무 내용은 통합 시나리오용 Mock 데이터입니다."
+  ],
+  "evidence": [
+    {
+      "type": "company_profile",
+      "title": "기업 기본정보 Mock",
+      "source": "mock://company/samsung-electronics"
+    }
+  ],
+  "error": null,
+  "metrics": {
+    "duration_ms": 820
+  }
+}

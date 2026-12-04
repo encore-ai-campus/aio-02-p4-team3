@@ -1,0 +1,12 @@
+{
+  "ok": true,
+  "trace_id": "trace-mock-001",
+  "workflow_id": "BE3-AGENT",
+  "data": {},
+  "warnings": [],
+  "evidence": [],
+  "error": null,
+  "metrics": {
+    "duration_ms": 0
+  }
+}

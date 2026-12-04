@@ -1,0 +1,26 @@
+{
+  "trace_id": "trace-be3-ingest-001",
+  "request_id": "request-be3-ingest-001",
+  "source": "manual",
+  "requested_at": "2026-12-04T09:22:00.000Z",
+  "session_id": "session-be3-001",
+  "payload": {
+    "query": "교육용 채용공고 HTML을 정규화하고 벡터 DB에 적재해줘",
+    "company_name": "ConnectJob 교육용 기업",
+    "company_id": null,
+    "operation": "ingest",
+    "filters": {
+      "content_hash": "mock-content-hash-001",
+      "job_id": "mock-job-001"
+    },
+    "document": {
+      "source_type": "mock_html",
+      "source_url": "https://example.com/mock-job-001",
+      "html": "<html><body><h1>백엔드 개발자</h1><p>교육용 가상 채용공고입니다.</p></body></html>"
+    }
+  },
+  "options": {
+    "dry_run": true,
+    "top_k": 5
+  }
+}

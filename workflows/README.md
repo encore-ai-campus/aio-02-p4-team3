@@ -19,6 +19,16 @@ Compose를 실행하면 이 폴더가 컨테이너의 `/files/workflows`에 읽�
 - `be2-company-agent-skeleton.json`: BE2 기업·재무 분석 Sub-workflow의 분기 뼈대
 - `be3-job-rag-skeleton.json`: BE3 채용공고 RAG Sub-workflow의 분기 뼈대
 
+## 통합 Mock 데이터
+
+공통 입력 계약과 담당별 테스트 JSON은 저장소 루트의 [`mock/`](../mock/) 폴더에 있습니다.
+
+- `mock/common-input-contract.json`: BE1이 BE2·BE3에 전달하는 기본 입력 구조
+- `mock/inputs/`: 기업정보·재무·유사기업·공고검색·공고생성·수집적재 입력 예시
+- `mock/expected/`: 스켈레톤 상태와 부분 실패의 예상 출력 예시
+
+BE2·BE3를 단독 테스트할 때는 `mock/inputs/`의 JSON을 임시 Code 노드 또는 Edit Fields 노드의 입력으로 사용합니다. 자세한 실행 방법은 `mock/README.md`를 참고합니다.
+
 세 파일의 노드명은 처음 보는 사람도 흐름을 알 수 있도록 한글로 작성했고, Sticky Note에 입력 계약·구현 위치·담당 범위를 설명했습니다.
 
 BE2와 BE3는 `Execute Workflow Trigger`로 시작하는 Sub-workflow 형태입니다. BE1의 Workflow Tool에서 각각 호출할 수 있지만, 현재는 실제 API·DB·벡터 검색 로직이 비어 있으므로 응답에 스켈레톤 상태가 표시됩니다.

@@ -1,0 +1,18 @@
+{
+  "trace_id": "trace-be2-company-001",
+  "request_id": "request-be2-company-001",
+  "source": "manual",
+  "requested_at": "2026-12-04T09:10:00.000Z",
+  "session_id": "session-be2-001",
+  "payload": {
+    "query": "삼성전자 기업 기본정보 알려줘",
+    "company_name": "삼성전자",
+    "company_id": null,
+    "operation": "company_lookup",
+    "filters": {}
+  },
+  "options": {
+    "dry_run": true,
+    "top_k": 5
+  }
+}

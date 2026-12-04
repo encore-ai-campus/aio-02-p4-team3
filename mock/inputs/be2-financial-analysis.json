@@ -1,0 +1,21 @@
+{
+  "trace_id": "trace-be2-financial-001",
+  "request_id": "request-be2-financial-001",
+  "source": "manual",
+  "requested_at": "2026-12-04T09:11:00.000Z",
+  "session_id": "session-be2-001",
+  "payload": {
+    "query": "삼성전자 최근 3년 매출과 영업이익을 분석해줘",
+    "company_name": "삼성전자",
+    "company_id": null,
+    "operation": "financial_analysis",
+    "filters": {
+      "from_year": 2022,
+      "to_year": 2024
+    }
+  },
+  "options": {
+    "dry_run": true,
+    "top_k": 5
+  }
+}

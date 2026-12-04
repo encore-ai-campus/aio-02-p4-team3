@@ -1,0 +1,63 @@
+{
+  "ok": true,
+  "trace_id": "trace-be2-company-001",
+  "workflow_id": "BE2-AGENT",
+  "data": {
+    "company": {
+      "company_id": "mock-company-005930",
+      "company_name": "삼성전자",
+      "industry": "전자·반도체",
+      "headquarters": "경기도 수원시",
+      "employee_count": 128000,
+      "founded_year": 1969,
+      "website": "https://www.samsung.com",
+      "description": "전자제품과 반도체를 제조·판매하는 글로벌 기업"
+    },
+    "financials": [
+      {
+        "fiscal_year": 2022,
+        "revenue_krw": 302231000000000,
+        "operating_profit_krw": 43377000000000,
+        "operating_margin": 0.1435
+      },
+      {
+        "fiscal_year": 2023,
+        "revenue_krw": 258935000000000,
+        "operating_profit_krw": 6567000000000,
+        "operating_margin": 0.0254
+      },
+      {
+        "fiscal_year": 2024,
+        "revenue_krw": 300870000000000,
+        "operating_profit_krw": 32726000000000,
+        "operating_margin": 0.1088
+      }
+    ],
+    "analysis": {
+      "summary": "최근 3개년 매출은 2023년에 감소했다가 2024년에 회복되는 흐름으로 나타난다.",
+      "backend_fit": [
+        "대규모 트래픽 처리와 데이터 플랫폼 경험을 쌓을 수 있다.",
+        "서버·클라우드·분산 시스템 직무와 연결할 수 있다."
+      ]
+    }
+  },
+  "warnings": [
+    "재무 수치는 통합 테스트용 교육 데이터입니다."
+  ],
+  "evidence": [
+    {
+      "type": "company_profile",
+      "title": "기업 기본정보",
+      "source": "mock://company/mock-company-005930"
+    },
+    {
+      "type": "financial_statement",
+      "title": "최근 3개년 재무 요약",
+      "source": "mock://financials/mock-company-005930"
+    }
+  ],
+  "error": null,
+  "metrics": {
+    "duration_ms": 820
+  }
+}

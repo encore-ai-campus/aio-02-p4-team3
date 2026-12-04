@@ -1,0 +1,56 @@
+{
+  "trace_id": "trace-scenario-001",
+  "request_id": "request-scenario-001",
+  "source": "chat",
+  "requested_at": "2026-12-04T09:30:00.000Z",
+  "session_id": "session-scenario-001",
+  "payload": {
+    "query": "삼성전자를 분석하고 지원할 만한 백엔드 신입 채용공고도 추천해줘.",
+    "company_name": "삼성전자",
+    "company_id": null,
+    "operation": "company_and_job_recommendation",
+    "filters": {
+      "position": "backend",
+      "experience": "entry",
+      "status": "open"
+    }
+  },
+  "delegated_calls": {
+    "be2": {
+      "workflow_id": "BE2-AGENT",
+      "payload": {
+        "query": "삼성전자를 분석해줘",
+        "company_name": "삼성전자",
+        "company_id": null,
+        "operation": "company_lookup",
+        "filters": {}
+      },
+      "options": {
+        "dry_run": false,
+        "top_k": 3
+      }
+    },
+    "be3": {
+      "workflow_id": "BE3-AGENT",
+      "payload": {
+        "query": "백엔드 신입 채용공고 추천해줘",
+        "company_name": null,
+        "company_id": null,
+        "operation": "search",
+        "filters": {
+          "position": "backend",
+          "experience": "entry",
+          "status": "open"
+        }
+      },
+      "options": {
+        "dry_run": false,
+        "top_k": 3
+      }
+    }
+  },
+  "options": {
+    "dry_run": false,
+    "top_k": 3
+  }
+}

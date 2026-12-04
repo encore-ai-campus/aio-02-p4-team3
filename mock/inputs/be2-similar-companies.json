@@ -1,0 +1,21 @@
+{
+  "trace_id": "trace-be2-similar-001",
+  "request_id": "request-be2-similar-001",
+  "source": "manual",
+  "requested_at": "2026-12-04T09:12:00.000Z",
+  "session_id": "session-be2-001",
+  "payload": {
+    "query": "삼성전자와 비슷한 기업을 찾아줘",
+    "company_name": "삼성전자",
+    "company_id": null,
+    "operation": "similar_companies",
+    "filters": {
+      "industry": "technology",
+      "top_k": 5
+    }
+  },
+  "options": {
+    "dry_run": true,
+    "top_k": 5
+  }
+}

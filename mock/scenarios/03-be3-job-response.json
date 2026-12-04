@@ -1,0 +1,51 @@
+{
+  "ok": true,
+  "trace_id": "trace-scenario-001",
+  "workflow_id": "BE3-AGENT",
+  "data": {
+    "job_recommendations": [
+      {
+        "job_id": "mock-job-001",
+        "title": "백엔드 개발자 신입",
+        "company_name": "ConnectJob 교육용 기업 A",
+        "location": "서울",
+        "employment_type": "full_time",
+        "experience": "entry",
+        "similarity": 0.91,
+        "recommendation_reason": "백엔드 개발과 데이터 처리 경험을 요구하며 사용자 조건과 가장 유사함",
+        "source_url": "https://example.com/mock-job-001"
+      },
+      {
+        "job_id": "mock-job-002",
+        "title": "서버 플랫폼 개발자",
+        "company_name": "ConnectJob 교육용 기업 B",
+        "location": "경기",
+        "employment_type": "full_time",
+        "experience": "entry",
+        "similarity": 0.86,
+        "recommendation_reason": "서버 개발과 클라우드 기초 역량을 요구하며 신입 지원 가능 조건임",
+        "source_url": "https://example.com/mock-job-002"
+      }
+    ],
+    "search_conditions": {
+      "position": "backend",
+      "experience": "entry",
+      "status": "open",
+      "top_k": 3
+    }
+  },
+  "warnings": [
+    "채용공고는 교육용 가상 데이터입니다."
+  ],
+  "evidence": [
+    {
+      "type": "job_vector_search",
+      "title": "채용공고 Vector Search Mock",
+      "source": "mock://jobs/search/backend-entry"
+    }
+  ],
+  "error": null,
+  "metrics": {
+    "duration_ms": 1140
+  }
+}

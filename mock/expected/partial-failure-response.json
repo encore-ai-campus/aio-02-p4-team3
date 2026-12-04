@@ -1,0 +1,29 @@
+{
+  "ok": false,
+  "trace_id": "trace-combined-001",
+  "workflow_id": "BE1-MAIN",
+  "data": {
+    "company_analysis": {
+      "ok": true,
+      "data": {
+        "company_name": "삼성전자"
+      }
+    },
+    "job_recommendation": {
+      "ok": false,
+      "data": null
+    }
+  },
+  "warnings": [
+    "기업 분석은 완료되었지만 채용공고 모듈을 사용할 수 없습니다."
+  ],
+  "evidence": [],
+  "error": {
+    "code": "PARTIAL_FAILURE",
+    "message": "일부 모듈만 처리되었습니다.",
+    "retryable": false
+  },
+  "metrics": {
+    "duration_ms": 0
+  }
+}

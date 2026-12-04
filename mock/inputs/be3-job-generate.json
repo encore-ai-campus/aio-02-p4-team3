@@ -1,0 +1,22 @@
+{
+  "trace_id": "trace-be3-generate-001",
+  "request_id": "request-be3-generate-001",
+  "source": "manual",
+  "requested_at": "2026-12-04T09:21:00.000Z",
+  "session_id": "session-be3-001",
+  "payload": {
+    "query": "백엔드 신입 개발자 교육용 가상 채용공고 1개 만들어줘",
+    "company_name": "ConnectJob 교육용 기업",
+    "company_id": null,
+    "operation": "generate",
+    "filters": {
+      "position": "backend",
+      "experience": "entry",
+      "location": "서울"
+    }
+  },
+  "options": {
+    "dry_run": true,
+    "top_k": 1
+  }
+}

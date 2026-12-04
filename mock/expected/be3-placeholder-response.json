@@ -1,0 +1,75 @@
+{
+  "ok": true,
+  "trace_id": "trace-be3-search-001",
+  "workflow_id": "BE3-AGENT",
+  "data": {
+    "jobs": [
+      {
+        "job_id": "mock-job-001",
+        "title": "백엔드 플랫폼 개발자 신입",
+        "company_name": "ConnectJob 교육용 기업 A",
+        "position": "backend",
+        "experience": "entry",
+        "location": "서울 강남구",
+        "employment_type": "full_time",
+        "status": "open",
+        "deadline": "2027-01-31",
+        "similarity": 0.91,
+        "recommendation_reason": "백엔드 API 개발, 데이터 처리, 서버 운영 역량이 질의 조건과 가장 유사하다.",
+        "required_skills": ["Java", "Spring Boot", "PostgreSQL", "Docker"],
+        "source_url": "https://example.com/mock-job-001"
+      },
+      {
+        "job_id": "mock-job-002",
+        "title": "서버 애플리케이션 개발자",
+        "company_name": "ConnectJob 교육용 기업 B",
+        "position": "backend",
+        "experience": "entry",
+        "location": "경기 성남시",
+        "employment_type": "full_time",
+        "status": "open",
+        "deadline": "2027-02-14",
+        "similarity": 0.86,
+        "recommendation_reason": "신입 지원이 가능하고 서버 개발·클라우드 기초 역량을 요구한다.",
+        "required_skills": ["Java", "Spring", "AWS", "MySQL"],
+        "source_url": "https://example.com/mock-job-002"
+      },
+      {
+        "job_id": "mock-job-003",
+        "title": "데이터 서비스 백엔드 엔지니어",
+        "company_name": "ConnectJob 교육용 기업 C",
+        "position": "backend",
+        "experience": "entry",
+        "location": "서울 마포구",
+        "employment_type": "full_time",
+        "status": "open",
+        "deadline": "2027-02-28",
+        "similarity": 0.82,
+        "recommendation_reason": "데이터 파이프라인과 REST API 경험을 함께 요구하여 분석 결과와 연결된다.",
+        "required_skills": ["Python", "FastAPI", "PostgreSQL", "Redis"],
+        "source_url": "https://example.com/mock-job-003"
+      }
+    ],
+    "search_conditions": {
+      "position": "backend",
+      "experience": "entry",
+      "status": "open",
+      "top_k": 3
+    },
+    "total": 3
+  },
+  "warnings": [
+    "채용공고는 통합 테스트용 교육 데이터입니다."
+  ],
+  "evidence": [
+    {
+      "type": "job_vector_search",
+      "title": "백엔드 신입 채용공고 검색",
+      "source": "mock://jobs/search/backend-entry"
+    }
+  ],
+  "error": null,
+  "metrics": {
+    "duration_ms": 1140
+  }
+}
