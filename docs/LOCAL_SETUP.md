@@ -21,7 +21,7 @@ docker compose up -d
 
 브라우저에서 아래 주소를 엽니다.
 
-[http://localhost:5679](http://localhost:5679)
+[http://localhost:5678](http://localhost:5678)
 
 처음 접속하면 n8n 관리자 계정을 만듭니다.
 
@@ -55,7 +55,7 @@ n8n 로그를 확인합니다.
 docker compose logs -f n8n
 ```
 
-이 프로젝트는 다른 n8n과의 포트 충돌을 피하기 위해 `5679` 포트를 사용합니다.
+이 프로젝트는 n8n 기본 포트인 `5678` 포트를 사용합니다.
 
 ## 현재 상태
 

@@ -2,7 +2,7 @@
 
 이 폴더에 n8n에서 내보낸 워크플로우 JSON과 Mock Sub-workflow를 저장합니다.
 
-현재는 `README.md`와 `.gitkeep`만 있으며, 실제 워크플로우 JSON은 아직 없습니다.
+현재는 BE1 Main과 BE2·BE3 Sub-workflow의 스켈레톤 JSON이 있습니다. 외부 API, DB, 임베딩·벡터 검색은 아직 연결하지 않았습니다.
 
 ## 추가 방법
 
@@ -13,10 +13,40 @@
 
 Compose를 실행하면 이 폴더가 컨테이너의 `/files/workflows`에 읽기 전용으로 연결됩니다. n8n이 파일을 자동으로 import하지는 않습니다.
 
+## 현재 파일
+
+- `be1-main-skeleton.json`: BE1 Main Workflow의 노드·연결 뼈대
+- `be2-company-agent-skeleton.json`: BE2 기업·재무 분석 Sub-workflow의 분기 뼈대
+- `be3-job-rag-skeleton.json`: BE3 채용공고 RAG Sub-workflow의 분기 뼈대
+
+세 파일의 노드명은 처음 보는 사람도 흐름을 알 수 있도록 한글로 작성했고, Sticky Note에 입력 계약·구현 위치·담당 범위를 설명했습니다.
+
+BE2와 BE3는 `Execute Workflow Trigger`로 시작하는 Sub-workflow 형태입니다. BE1의 Workflow Tool에서 각각 호출할 수 있지만, 현재는 실제 API·DB·벡터 검색 로직이 비어 있으므로 응답에 스켈레톤 상태가 표시됩니다.
+
+BE1은 Chat Model Credential과 Tavily/BE2/BE3 Workflow Tool ID를 설정해야 실제로 호출할 수 있습니다.
+
+## 스켈레톤 흐름
+
+### BE2 기업 분석
+
+`Sub-workflow 입력 받기` → `입력 정규화 및 요청 유형 확인` → 기업 기본정보/재무 분석/유사 기업 분기 → `BE2 공통 응답 만들기`
+
+- 기업 기본정보 분기: 기업 조회 로직을 넣는 자리
+- 재무 분석 분기: 재무 조회와 파생 지표 계산 로직을 넣는 자리
+- 유사 기업 분기: 유사 기업 검색 로직을 넣는 자리
+
+### BE3 채용공고 RAG
+
+`Sub-workflow 입력 받기` → `입력 정규화 및 작업 유형 확인` → 검색/가상 공고 생성/수집·적재 분기 → `BE3 공통 응답 만들기`
+
+- 검색 분기: metadata 필터와 벡터 검색을 넣는 자리
+- 가상 공고 생성 분기: 교육용 공고 JSON·HTML 생성 로직을 넣는 자리
+- 수집·적재 분기: HTML 정규화 → 청킹 → 임베딩 → 벡터 DB 적재 순서의 자리
+
 ## 파일 이름 규칙
 
-- `be1-main.json`
-- `be2-agent-mock.json`
-- `be3-agent-mock.json`
+- `be1-main-skeleton.json`
+- `be2-company-agent-skeleton.json`
+- `be3-job-rag-skeleton.json`
 
 워크플로우 JSON에는 API key, OAuth secret, DB password를 저장하지 않습니다. Credential은 n8n 화면에서 별도로 생성합니다.

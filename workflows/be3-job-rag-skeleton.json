@@ -1,0 +1,437 @@
+{
+  "name": "BE3 채용공고 RAG Sub-workflow (뼈대)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "be3-trigger",
+      "name": "Sub-workflow 입력 받기",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -1240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json ?? {};\nconst payload = input.payload ?? input;\nconst query = payload.query ?? '';\nconst operation = payload.operation ?? (/(생성|만들)/.test(query) ? 'generate' : /(수집|크롤|적재|임베딩)/.test(query) ? 'ingest' : 'search');\n\nreturn [{\n  json: {\n    trace_id: input.trace_id ?? `trace-${Date.now()}`,\n    request_id: input.request_id ?? `request-${Date.now()}`,\n    source: input.source ?? 'manual',\n    requested_at: input.requested_at ?? new Date().toISOString(),\n    payload: {\n      ...payload,\n      operation,\n      filters: payload.filters ?? {}\n    },\n    options: input.options ?? { dry_run: true, top_k: 5 },\n    workflow_id: 'BE3-AGENT',\n    operation\n  }\n}];"
+      },
+      "id": "be3-normalize",
+      "name": "입력 정규화 및 작업 유형 확인",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1000,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "be3-search-condition",
+              "leftValue": "={{ $json.operation }}",
+              "rightValue": "search",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "be3-search-if",
+      "name": "채용공고 검색 요청인가?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -760,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json ?? {};\nreturn [{ json: { ...input, module_status: 'PLACEHOLDER', data: { jobs: [], message: 'Metadata 필터와 Vector Search 로직을 이 위치에 구현합니다.' } } }];"
+      },
+      "id": "be3-search-placeholder",
+      "name": "채용공고 검색 로직 자리",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -500,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "be3-generate-condition",
+              "leftValue": "={{ $json.operation }}",
+              "rightValue": "generate",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "be3-generate-if",
+      "name": "가상 공고 생성 요청인가?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -500,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json ?? {};\nreturn [{ json: { ...input, module_status: 'PLACEHOLDER', data: { job: null, html: null, message: '교육용 가상 채용공고 JSON·HTML 생성 로직을 이 위치에 구현합니다.' } } }];"
+      },
+      "id": "be3-generate-placeholder",
+      "name": "가상 채용공고 생성 로직 자리",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -240,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "be3-ingest-condition",
+              "leftValue": "={{ $json.operation }}",
+              "rightValue": "ingest",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "be3-ingest-if",
+      "name": "수집·적재 요청인가?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -240,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json ?? {};\nreturn [{ json: { ...input, module_status: 'PLACEHOLDER', ingest_stage: 'normalized', data: { normalized_job: null, message: 'HTML 수집과 정규화 로직을 이 위치에 구현합니다.' } } }];"
+      },
+      "id": "be3-normalize-html-placeholder",
+      "name": "HTML 수집·정규화 로직 자리",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        20,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json ?? {};\nreturn [{ json: { ...input, module_status: 'PLACEHOLDER', ingest_stage: 'embedded', data: { chunks: [], message: '청킹·임베딩·pgvector 적재 로직을 이 위치에 구현합니다.' } } }];"
+      },
+      "id": "be3-embed-placeholder",
+      "name": "청킹·임베딩·벡터 적재 로직 자리",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        280,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $('입력 정규화 및 작업 유형 확인').first()?.json ?? {};\nconst result = $input.first()?.json ?? {};\nconst isImplemented = result.module_status !== 'PLACEHOLDER';\nreturn [{\n  json: {\n    ok: isImplemented,\n    trace_id: input.trace_id ?? null,\n    workflow_id: 'BE3-AGENT',\n    data: result.data ?? null,\n    warnings: isImplemented ? [] : ['BE3는 현재 스켈레톤 상태입니다. 실제 생성·수집·임베딩·검색 로직을 연결해야 합니다.'],\n    evidence: result.evidence ?? [],\n    error: isImplemented ? null : { code: 'MODULE_UNAVAILABLE', message: 'BE3 실제 구현이 아직 연결되지 않았습니다.', retryable: false },\n    metrics: { duration_ms: 0 }\n  }\n}];"
+      },
+      "id": "be3-common-response",
+      "name": "BE3 공통 응답 만들기",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        620,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## BE3 Sub-workflow 시작점\n\nBE1의 Job RAG Tool이 이 워크플로우를 호출합니다.\n\n작업 유형에 따라 검색, 생성, 수집·적재 흐름으로 나눕니다.",
+        "height": 220,
+        "width": 420,
+        "color": 4
+      },
+      "id": "be3-note-start",
+      "name": "① BE3 시작점 안내",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1240,
+        -360
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 입력 계약\n\n주요 값:\n- `payload.query`: 자연어 검색 질의\n- `payload.filters`: 직무·경력·지역·고용형태·상태\n- `payload.operation`: search / generate / ingest\n- `options.top_k`: 반환할 공고 수\n- `trace_id`: 전체 요청 추적용 ID",
+        "height": 280,
+        "width": 420,
+        "color": 3
+      },
+      "id": "be3-note-input",
+      "name": "② BE3 입력 계약 안내",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1020,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 채용공고 검색 자리\n\n구현할 내용:\n1. Metadata 조건 추출\n2. `OPEN` 공고 우선 필터\n3. 질의 임베딩 생성\n4. pgvector 유사도 검색\n5. 공고 단위로 결과 병합\n6. 추천 근거·유사도·원문 링크 반환",
+        "height": 300,
+        "width": 400,
+        "color": 5
+      },
+      "id": "be3-note-search",
+      "name": "③ 검색 구현 안내",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -540,
+        -500
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 가상 공고 생성 자리\n\n모든 공고에 교육용 가상 데이터임을 표시합니다.\n\nJSON과 HTML을 함께 만들고, `job_id`·`content_hash`를 생성해 중복 처리를 준비합니다.",
+        "height": 240,
+        "width": 380,
+        "color": 6
+      },
+      "id": "be3-note-generate",
+      "name": "④ 공고 생성 안내",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -260,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## HTML 수집·정규화 자리\n\nHTML에서 제목, 회사, 직무, 경력, 지역, 고용형태, 상태, 게시일, 마감일, 원문 링크를 분리합니다.\n\n변경 여부는 정규화 본문의 `content_hash`로 판단합니다.",
+        "height": 280,
+        "width": 400,
+        "color": 7
+      },
+      "id": "be3-note-ingest",
+      "name": "⑤ 수집·정규화 안내",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 청킹·임베딩·적재 자리\n\n정규화된 공고를 의미 단위로 나누고 임베딩을 생성합니다.\n\n확인할 것:\n- 임베딩 모델명\n- 벡터 차원\n- 차원 불일치 오류\n- 중복 청크 방지\n- pgvector 저장 및 인덱스",
+        "height": 300,
+        "width": 400,
+        "color": 2
+      },
+      "id": "be3-note-embedding",
+      "name": "⑥ 임베딩·벡터 적재 안내",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        300,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 현재 상태\n\n이 파일은 BE3의 분기와 처리 순서를 보여주는 뼈대입니다.\n\n아직 연결되지 않은 것:\n- 공고 생성 LLM\n- HTML 수집 대상\n- 임베딩 모델\n- pgvector DB\n- 검색·추천 로직",
+        "height": 260,
+        "width": 380,
+        "color": 3
+      },
+      "id": "be3-note-status",
+      "name": "⑦ BE3 현재 상태",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        620,
+        -340
+      ]
+    }
+  ],
+  "connections": {
+    "Sub-workflow 입력 받기": {
+      "main": [
+        [
+          {
+            "node": "입력 정규화 및 작업 유형 확인",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "입력 정규화 및 작업 유형 확인": {
+      "main": [
+        [
+          {
+            "node": "채용공고 검색 요청인가?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "채용공고 검색 요청인가?": {
+      "main": [
+        [
+          {
+            "node": "채용공고 검색 로직 자리",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "가상 공고 생성 요청인가?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "가상 공고 생성 요청인가?": {
+      "main": [
+        [
+          {
+            "node": "가상 채용공고 생성 로직 자리",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "수집·적재 요청인가?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "수집·적재 요청인가?": {
+      "main": [
+        [
+          {
+            "node": "HTML 수집·정규화 로직 자리",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "BE3 공통 응답 만들기",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "채용공고 검색 로직 자리": {
+      "main": [
+        [
+          {
+            "node": "BE3 공통 응답 만들기",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "가상 채용공고 생성 로직 자리": {
+      "main": [
+        [
+          {
+            "node": "BE3 공통 응답 만들기",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML 수집·정규화 로직 자리": {
+      "main": [
+        [
+          {
+            "node": "청킹·임베딩·벡터 적재 로직 자리",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "청킹·임베딩·벡터 적재 로직 자리": {
+      "main": [
+        [
+          {
+            "node": "BE3 공통 응답 만들기",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "be3-job-rag-skeleton-v1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {},
+  "tags": []
+}

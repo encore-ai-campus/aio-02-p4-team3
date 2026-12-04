@@ -1,0 +1,397 @@
+{
+  "name": "BE2 기업 분석 Sub-workflow (뼈대)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "be2-trigger",
+      "name": "Sub-workflow 입력 받기",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -1120,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json ?? {};\nconst payload = input.payload ?? input;\nconst query = payload.query ?? '';\nconst operation = payload.operation ?? (/(재무|영업이익|매출|손익)/.test(query) ? 'financial_analysis' : /(유사|비슷|비교)/.test(query) ? 'similar_companies' : 'company_lookup');\n\nreturn [{\n  json: {\n    trace_id: input.trace_id ?? `trace-${Date.now()}`,\n    request_id: input.request_id ?? `request-${Date.now()}`,\n    source: input.source ?? 'manual',\n    requested_at: input.requested_at ?? new Date().toISOString(),\n    payload: {\n      ...payload,\n      operation\n    },\n    options: input.options ?? { dry_run: true, top_k: 5 },\n    workflow_id: 'BE2-AGENT',\n    operation\n  }\n}];"
+      },
+      "id": "be2-normalize",
+      "name": "입력 정규화 및 요청 유형 확인",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "be2-company-condition",
+              "leftValue": "={{ $json.operation }}",
+              "rightValue": "company_lookup",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "be2-company-if",
+      "name": "기업 기본정보 요청인가?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -640,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json ?? {};\nreturn [{ json: { ...input, module_status: 'PLACEHOLDER', data: { company: null, message: '기업 기본정보 API/DB 조회 로직을 이 위치에 구현합니다.' } } }];"
+      },
+      "id": "be2-company-placeholder",
+      "name": "기업 기본정보 조회 로직 자리",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -380,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "be2-financial-condition",
+              "leftValue": "={{ $json.operation }}",
+              "rightValue": "financial_analysis",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "be2-financial-if",
+      "name": "재무 분석 요청인가?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -380,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json ?? {};\nreturn [{ json: { ...input, module_status: 'PLACEHOLDER', data: { financials: [], message: '재무 API 조회·정규화·파생지표 계산 로직을 이 위치에 구현합니다.' } } }];"
+      },
+      "id": "be2-financial-placeholder",
+      "name": "재무정보 조회·계산 로직 자리",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -120,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "be2-similar-condition",
+              "leftValue": "={{ $json.operation }}",
+              "rightValue": "similar_companies",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "be2-similar-if",
+      "name": "유사 기업 요청인가?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -120,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json ?? {};\nreturn [{ json: { ...input, module_status: 'PLACEHOLDER', data: { similar_companies: [], message: '유사 기업 검색 로직을 이 위치에 구현합니다.' } } }];"
+      },
+      "id": "be2-similar-placeholder",
+      "name": "유사 기업 검색 로직 자리",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        160,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $('입력 정규화 및 요청 유형 확인').first()?.json ?? {};\nconst result = $input.first()?.json ?? {};\nconst isImplemented = result.module_status !== 'PLACEHOLDER';\nreturn [{\n  json: {\n    ok: isImplemented,\n    trace_id: input.trace_id ?? null,\n    workflow_id: 'BE2-AGENT',\n    data: result.data ?? null,\n    warnings: isImplemented ? [] : ['BE2는 현재 스켈레톤 상태입니다. 실제 API·DB 로직을 연결해야 합니다.'],\n    evidence: result.evidence ?? [],\n    error: isImplemented ? null : { code: 'MODULE_UNAVAILABLE', message: 'BE2 실제 구현이 아직 연결되지 않았습니다.', retryable: false },\n    metrics: { duration_ms: 0 }\n  }\n}];"
+      },
+      "id": "be2-common-response",
+      "name": "BE2 공통 응답 만들기",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## BE2 Sub-workflow 시작점\n\nBE1의 Company Agent Tool이 이 워크플로우를 호출합니다.\n\n입력은 BE1과 같은 공통 JSON이어야 하며, 마지막 노드는 BE1이 이해할 수 있는 공통 JSON을 반환해야 합니다.",
+        "height": 240,
+        "width": 420,
+        "color": 4
+      },
+      "id": "be2-note-start",
+      "name": "① BE2 시작점 안내",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1120,
+        -360
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 입력 계약\n\n주요 값:\n- `payload.query`: 사용자 질의\n- `payload.company_name`: 기업명\n- `payload.company_id`: 기업 식별자\n- `payload.operation`: company_lookup / financial_analysis / similar_companies\n- `trace_id`: 전체 요청 추적용 ID",
+        "height": 280,
+        "width": 400,
+        "color": 3
+      },
+      "id": "be2-note-input",
+      "name": "② BE2 입력 계약 안내",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -900,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 기업 기본정보 조회 자리\n\n여기에 기업 API 또는 DB 조회를 추가합니다.\n\n필수 확인:\n- 기업 식별자 기준 중복 방지\n- 기업명과 식별자 매핑\n- 출처 URL과 기준일 반환\n- 결과 없음은 `NO_RESULT` 처리",
+        "height": 280,
+        "width": 380,
+        "color": 5
+      },
+      "id": "be2-note-company",
+      "name": "③ 기업정보 구현 안내",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -420,
+        -500
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 재무정보 조회·계산 자리\n\n재무 원천값은 기준일과 금액 단위를 보존합니다.\n\n매출액·영업이익·증감률 같은 계산은 Code/SQL에서 처리하고, LLM은 계산 결과의 해석과 설명에만 사용합니다.",
+        "height": 260,
+        "width": 400,
+        "color": 6
+      },
+      "id": "be2-note-financial",
+      "name": "④ 재무정보 구현 안내",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -360
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## DB 책임 범위\n\nBE2는 전체 DB 구조의 소유자입니다.\n\n테이블·인덱스·권한·Migration을 BE2가 결정하고, BE1과 BE3는 제공된 계약에 맞춰 사용합니다.",
+        "height": 220,
+        "width": 360,
+        "color": 7
+      },
+      "id": "be2-note-db",
+      "name": "⑤ DB 책임 안내",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        520,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 현재 상태\n\n이 파일은 BE2의 분기와 공통 응답을 보여주는 뼈대입니다.\n\n아직 연결되지 않은 것:\n- 기업·재무 API\n- 실제 DB 조회·저장\n- 유사 기업 검색\n- 출처·기준일 매핑",
+        "height": 260,
+        "width": 380,
+        "color": 2
+      },
+      "id": "be2-note-status",
+      "name": "⑥ BE2 현재 상태",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        520,
+        -320
+      ]
+    }
+  ],
+  "connections": {
+    "Sub-workflow 입력 받기": {
+      "main": [
+        [
+          {
+            "node": "입력 정규화 및 요청 유형 확인",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "입력 정규화 및 요청 유형 확인": {
+      "main": [
+        [
+          {
+            "node": "기업 기본정보 요청인가?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "기업 기본정보 요청인가?": {
+      "main": [
+        [
+          {
+            "node": "기업 기본정보 조회 로직 자리",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "재무 분석 요청인가?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "재무 분석 요청인가?": {
+      "main": [
+        [
+          {
+            "node": "재무정보 조회·계산 로직 자리",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "유사 기업 요청인가?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "유사 기업 요청인가?": {
+      "main": [
+        [
+          {
+            "node": "유사 기업 검색 로직 자리",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "BE2 공통 응답 만들기",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "기업 기본정보 조회 로직 자리": {
+      "main": [
+        [
+          {
+            "node": "BE2 공통 응답 만들기",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "재무정보 조회·계산 로직 자리": {
+      "main": [
+        [
+          {
+            "node": "BE2 공통 응답 만들기",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "유사 기업 검색 로직 자리": {
+      "main": [
+        [
+          {
+            "node": "BE2 공통 응답 만들기",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "be2-company-agent-skeleton-v1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {},
+  "tags": []
+}

@@ -18,7 +18,7 @@ Copy-Item .env.example .env
 docker compose up -d
 ```
 
-n8n은 [http://localhost:5679](http://localhost:5679)에서 실행됩니다.
+n8n은 [http://localhost:5678](http://localhost:5678)에서 실행됩니다.
 
 ## 팀 역할
 
@@ -37,13 +37,18 @@ ConnectJob/
 ├── .env.example              # 환경변수 예시
 ├── docs/
 │   ├── ConnectJob_PRD.md     # 개발 요구사항
-│   └── LOCAL_SETUP.md        # 로컬 실행 방법
+│   ├── LOCAL_SETUP.md        # 로컬 실행 방법
+│   ├── 01_NoCode_Workflow_Design_Draft.md
+│   ├── 02_RAG_Architecture_Design_Draft.md
+│   └── 03_Workflow_Execution_Result_Draft.md
 └── workflows/
     ├── README.md             # 워크플로우 관리 규칙
-    └── .gitkeep               # 워크플로우 JSON 추가 예정
+    ├── be1-main-skeleton.json # BE1 Main Workflow 뼈대
+    ├── be2-company-agent-skeleton.json # BE2 기업 분석 Sub-workflow 뼈대
+    └── be3-job-rag-skeleton.json # BE3 채용공고 RAG Sub-workflow 뼈대
 ```
 
-현재는 문서와 로컬 실행 기반만 있으며, 실제 n8n 워크플로우 JSON은 아직 추가되지 않았습니다.
+현재는 문서와 로컬 실행 기반, BE1 Main 및 BE2·BE3 Sub-workflow 스켈레톤이 있습니다. 외부 API·DB·임베딩·벡터 검색 같은 실제 구현은 아직 연결하지 않았습니다.
 
 ### 현재 구현된 항목
 
@@ -51,13 +56,24 @@ ConnectJob/
 - Docker Compose 기반 로컬 실행 틀
 - 환경변수 예시 파일
 - 워크플로우 파일을 저장할 폴더와 관리 규칙
+- BE1 Main Workflow의 n8n 노드·연결 스켈레톤
+- BE2 기업·재무 분석 Sub-workflow의 분기 스켈레톤
+- BE3 채용공고 RAG Sub-workflow의 검색·수집·적재 분기 스켈레톤
 
 ### 아직 구현되지 않은 항목
 
-- BE1·BE2·BE3 n8n 워크플로우 JSON
+- BE2·BE3 실제 API·DB 연동
 - Supabase 스키마와 실제 Credential
 - 기업·재무 API 연동
 - 채용공고 생성·수집·임베딩·검색 로직
+
+## 산출물 초안
+
+현재 단계에서는 아래 세 문서를 초안으로 작성해 두었습니다. 실제 워크플로우가 구현되면 설계 내용과 실행 결과를 갱신합니다.
+
+1. [노코드 워크플로우 설계서](docs/01_NoCode_Workflow_Design_Draft.md)
+2. [RAG 아키텍처 설계서](docs/02_RAG_Architecture_Design_Draft.md)
+3. [워크플로우 실행 결과서](docs/03_Workflow_Execution_Result_Draft.md)
 
 **이런 질문에 답합니다**
 
