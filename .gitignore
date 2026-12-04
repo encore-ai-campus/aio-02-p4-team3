@@ -1,0 +1,5 @@
+.env
+credentials/
+n8n_data/
+*.log
+.DS_Store

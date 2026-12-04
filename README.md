@@ -1,2 +1,98 @@
-# aio-02-p4-team3
-AIO 2기 단위프로제트4-Team3 커넥트잡
+# ConnectJob (커넥트잡)
+
+> 자연어 질의 하나로 **기업 정보 · 재무 분석 · 채용공고 추천**까지 제공하는 n8n 기반 멀티 에이전트 서비스
+
+<!-- TODO: 데모 GIF 또는 Hosted Chat 캡처 이미지 -->
+<!-- ![demo](docs/images/demo.gif) -->
+
+## 프로젝트 소개
+
+ConnectJob은 사용자의 자연어 질의를 해석해 기업 정보, 재무 정보, 채용공고를 검색하고, 기업 분석과 직무 적합 공고 추천을 돌려주는 서비스입니다. 별도의 프론트엔드·백엔드 서버 없이 **n8n 워크플로우**와 **n8n Hosted Chat**만으로 동작합니다.
+
+**이런 질문에 답합니다**
+
+- "삼성전자 최근 뉴스 알려줘" → 웹 검색 기반 기본 정보
+- "A기업 최근 3년 영업이익 추이 분석해줘" → 공식 기업·재무 데이터 분석
+- "A기업이랑 비슷한 기업 찾아줘" → 유사 기업 검색·비교
+- "신입 백엔드 개발자 공고 추천해줘" → 채용공고 RAG 검색
+- "A기업 분석하고 지원할 만한 공고도 알려줘" → 기업 분석 + 공고 추천 복합 처리
+
+## 시스템 구조
+
+```mermaid
+flowchart LR
+    U[Hosted Chat] --> C[BE1 Core Agent]
+    C --> W[Tavily 기본 검색]
+    C --> R[BE2 Company Research]
+    C --> J[BE3 Job RAG]
+    R --> DB[(Supabase PostgreSQL/pgvector)]
+    J --> DB
+    G[스케줄러] --> J
+```
+
+- **BE1 (Core Agent)**: 사용자 질의 해석, 라우팅, 응답 통합
+- **BE2 (Company Research)**: 기업·재무 도메인 처리, 전체 DB 스키마·권한·마이그레이션 관리
+- **BE3 (Job RAG)**: 채용공고 생성·수집·임베딩·RAG 검색
+- BE2와 BE3는 n8n Sub-workflow로 제공되고, BE1이 Tool 형태로 호출합니다.
+
+### 라우팅 기준
+
+| 사용자 요청 | 호출 대상 |
+|---|---|
+| 기본 기업정보 · 최근 뉴스 | Tavily |
+| 공식 기업정보 · 재무 분석 | BE2 |
+| 유사 기업 · 기업 비교 | BE2 |
+| 채용공고 검색 · 추천 | BE3 |
+| 기업 + 채용공고 복합 분석 | BE2 + BE3 |
+
+BE2가 미연동·실패하면 Tavily 결과와 한계를 반환하고, BE3가 미연동·실패하면 채용공고 기능의 제한을 명시합니다.
+
+## 기술 스택
+
+| 구분 | 사용 기술 |
+|---|---|
+| Workflow | n8n |
+| UI | n8n Hosted Chat |
+| Database | Supabase PostgreSQL |
+| Vector Search | Supabase pgvector |
+| Web Search | Tavily Search |
+| 기업·재무 데이터 | 금융위원회 기업정보 API 계열 (예정) |
+| 채용공고 | 교육용 가상 HTML |
+| 배포 | 로컬 n8n 또는 Docker |
+
+## 워크플로우
+
+### BE1 — Core Agent
+
+Hosted Chat 입력 → 입력 정규화·`trace_id` 생성 → AI Agent(의도 분류·Tool 선택) → 결과 통합 → 응답
+
+- 구성: `Chat Trigger`, `AI Agent`, `Chat Model`, `Simple Memory`, `Tavily Search`, `Company Agent Tool`, `Job RAG Tool`, `Respond to Chat`
+- 세션별 대화 기억과 후속 질문 처리
+- BE2·BE3 선택 호출 및 최종 응답·오류 처리
+
+### BE2 — Company Research
+
+| Sub-workflow | 역할 |
+|---|---|
+| `BE2-AGENT` | 기업 조회 · 분석 · 유사 기업 검색 |
+| `COMPANY-COLLECT` | 기업 기본정보 수집 · 정규화 · 저장 |
+| `FINANCIAL-COLLECT` | 재무정보 수집 · 정규화 · 저장 |
+
+- 기업 식별자 기준 중복 방지, 재무 기준일·금액 단위 보존
+- 파생 지표(매출액·영업이익 등)는 SQL/Code로 계산하고, LLM은 해석·설명에만 사용
+- 조회 결과에 출처와 기준일 포함
+
+### BE3 — Job RAG
+
+| Sub-workflow | 역할 |
+|---|---|
+| `BE3-AGENT` | 자연어 공고 검색 · 추천 |
+| `JOB-GENERATE` | 교육용 가상 채용공고 JSON·HTML 생성 |
+| `JOB-CRAWL-INGEST` | HTML 수집 · 정규화 · 청킹 · 임베딩 · 적재 |
+| `JOB-SEARCH` | Metadata 필터 + Vector Search |
+
+- 모든 공고에 교육용 가상 데이터임을 표시
+- `job_id` + `content_hash` 기반 중복 방지, 신규·변경·마감 공고 증분 처리
+- 직무·경력·지역·고용형태·모집 상태 필터
+- 공고 원문 링크, 추천 근거, 유사도 반환
+- 스케줄 실행과 수동 재실행 지원
