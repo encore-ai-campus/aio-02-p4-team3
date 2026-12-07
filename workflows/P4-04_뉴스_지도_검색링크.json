@@ -3,6 +3,14 @@
   "nodes": [
     {
       "parameters": {},
+      "id": "p4-04-trigger",
+      "name": "P4-04 부모 워크플로우 입력 받기",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [-800, -220]
+    },
+    {
+      "parameters": {},
       "id": "p4-04-manual",
       "name": "P4-04-01 Manual Trigger",
       "type": "n8n-nodes-base.manualTrigger",
@@ -12,7 +20,7 @@
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "return [{ json: { company_name: '메리츠자산운용', address: '', crno: '' } }];"
+        "jsCode": "const input = $input.first()?.json ?? {};\nconst payload = input.payload ?? input;\nif (Object.keys(input).length && (payload.company_name || payload.address || payload.crno)) {\n  return [{ json: { company_name: payload.company_name ?? '', address: payload.address ?? '', crno: payload.crno ?? '' } }];\n}\nreturn [{ json: { company_name: '메리츠자산운용', address: '', crno: '' } }];"
       },
       "id": "p4-04-input",
       "name": "P4-04-02 입력 설정",
@@ -55,6 +63,7 @@
     }
   ],
   "connections": {
+    "P4-04 부모 워크플로우 입력 받기": { "main": [[{ "node": "P4-04-02 입력 설정", "type": "main", "index": 0 }]] },
     "P4-04-01 Manual Trigger": { "main": [[{ "node": "P4-04-02 입력 설정", "type": "main", "index": 0 }]] },
     "P4-04-02 입력 설정": { "main": [[{ "node": "P4-04-03 검색어 구성", "type": "main", "index": 0 }]] },
     "P4-04-03 검색어 구성": { "main": [[{ "node": "P4-04-04 네이버 지도·뉴스 링크 생성", "type": "main", "index": 0 }]] },

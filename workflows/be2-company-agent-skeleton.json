@@ -43,27 +43,61 @@
     },
     {
       "parameters": {
-        "jsCode": "const input = $input.first()?.json ?? {};\nreturn [{ json: { ...input, module_status: 'PLACEHOLDER', data: { company: null, message: 'P4-01에서 적재한 public.companies 조회 로직을 이 위치에 연결합니다.', source: 'public.companies' } } }];"
+        "workflowId": { "__rl": true, "mode": "list", "value": "REPLACE_P4_03_WORKFLOW_ID", "cachedResultName": "P4-03 기업 기본정보 조회" },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "payload": "={{ $json.payload }}",
+            "trace_id": "={{ $json.trace_id }}",
+            "request_id": "={{ $json.request_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "payload", "displayName": "payload", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "object", "removed": false },
+            { "id": "trace_id", "displayName": "trace_id", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string", "removed": false },
+            { "id": "request_id", "displayName": "request_id", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string", "removed": false }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
       },
-      "id": "be2-company-placeholder",
-      "name": "기업 기본정보 조회 로직 자리",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "id": "be2-call-p4-02",
+      "name": "P4-03 기업 기본정보 조회 실행",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
       "position": [-360, -140]
     },
     {
       "parameters": {
-        "jsCode": "const input = $input.first()?.json ?? {};\nconst payload = input.payload ?? {};\nconst companyName = String(payload.company_name ?? '').trim();\nconst address = String(payload.address ?? '').trim();\nconst mapQuery = address || companyName;\nconst newsQuery = companyName || address;\nif (!mapQuery && !newsQuery) {\n  return [{ json: { ...input, module_status: 'NO_RESULT', data: { links: null, message: '기업명 또는 주소가 필요합니다.' } } }];\n}\nconst mapUrl = `https://map.naver.com/p/search/${encodeURIComponent(mapQuery)}`;\nconst newsUrl = `https://search.naver.com/search.naver?where=news&query=${encodeURIComponent(newsQuery)}`;\nreturn [{ json: { ...input, module_status: 'PLACEHOLDER', data: { links: { map_url: mapUrl, news_url: newsUrl, company_name: companyName || null, address: address || null }, message: '네이버 지도·뉴스 검색 링크만 생성합니다. 별도 API나 원문 크롤링은 사용하지 않습니다.' } } }];"
+        "workflowId": { "__rl": true, "mode": "list", "value": "REPLACE_P4_04_WORKFLOW_ID", "cachedResultName": "P4-04 뉴스·지도 검색 링크 생성" },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "payload": "={{ $json.payload }}",
+            "trace_id": "={{ $json.trace_id }}",
+            "request_id": "={{ $json.request_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "payload", "displayName": "payload", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "object", "removed": false },
+            { "id": "trace_id", "displayName": "trace_id", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string", "removed": false },
+            { "id": "request_id", "displayName": "request_id", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "type": "string", "removed": false }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
       },
-      "id": "be2-links-placeholder",
-      "name": "뉴스·지도 검색 링크 로직 자리",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "id": "be2-call-p4-04",
+      "name": "P4-04 뉴스·지도 링크 실행",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
       "position": [-360, 160]
     },
     {
       "parameters": {
-        "jsCode": "const input = $('입력 정규화 및 요청 유형 확인').first()?.json ?? {};\nconst result = $input.first()?.json ?? {};\nconst hasResult = result.module_status !== 'NO_RESULT';\nreturn [{\n  json: {\n    ok: hasResult,\n    trace_id: input.trace_id ?? null,\n    request_id: input.request_id ?? null,\n    workflow_id: 'BE2-AGENT',\n    operation: input.operation ?? null,\n    data: result.data ?? null,\n    warnings: result.module_status === 'PLACEHOLDER' ? ['BE2 뼈대입니다. 실제 DB 조회와 결과 매핑을 연결해야 합니다.'] : [],\n    evidence: result.data?.source ? [{ source: result.data.source }] : [],\n    error: hasResult ? null : { code: 'NO_RESULT', message: result.data?.message ?? '결과가 없습니다.', retryable: false },\n    metrics: { duration_ms: 0 }\n  }\n}];"
+        "jsCode": "const input = $('입력 정규화 및 요청 유형 확인').first()?.json ?? {};\nconst result = $input.first()?.json ?? {};\nconst hasResult = result.ok !== false && result.module_status !== 'NO_RESULT';\nreturn [{\n  json: {\n    ok: hasResult,\n    trace_id: input.trace_id ?? null,\n    request_id: input.request_id ?? null,\n    workflow_id: 'BE2-AGENT',\n    operation: input.operation ?? null,\n    data: result.data ?? null,\n    warnings: result.warnings ?? (result.module_status === 'PLACEHOLDER' ? ['BE2 뼈대입니다. 실제 DB 조회와 결과 매핑을 연결해야 합니다.'] : []),\n    evidence: result.evidence ?? (result.data?.source ? [{ source: result.data.source }] : []),\n    error: hasResult ? null : (result.error ?? { code: 'NO_RESULT', message: result.data?.message ?? '결과가 없습니다.', retryable: false }),\n    metrics: { ...(result.metrics ?? {}), duration_ms: result.metrics?.duration_ms ?? 0 }\n  }\n}];"
       },
       "id": "be2-common-response",
       "name": "BE2 공통 응답 만들기",
@@ -73,7 +107,7 @@
     },
     {
       "parameters": {
-        "content": "## BE2 Sub-workflow 시작점\n\nBE1의 Company Agent Tool이 이 워크플로우를 호출합니다.\n\n현재 범위는 P4-01 기업 기본정보와 P4-06 가상 채용공고를 기반으로 한 기업 조회, 그리고 네이버 지도·뉴스 검색 링크 생성입니다.\n\nP4-02 재무정보, 재무 기반 기업평가, P4-05 유사기업 검색은 현재 범위에서 제외했습니다.",
+        "content": "## BE2 Sub-workflow 시작점\n\nBE1의 Company Agent Tool이 이 워크플로우를 호출합니다.\n\n현재 범위는 P4-01 기업정보 초기 적재 결과를 P4-03 기업정보 조회 Sub-workflow로 검색하고, 네이버 지도·뉴스 검색 링크를 제공하는 것입니다.\n\n재무정보, 재무 기반 기업평가, 유사기업 검색은 현재 범위에서 제외했습니다.",
         "height": 260,
         "width": 430,
         "color": 4
@@ -99,7 +133,7 @@
     },
     {
       "parameters": {
-        "content": "## 기업 기본정보 조회 자리\n\nP4-01에서 최신값으로 적재한 `public.companies`를 조회합니다.\n\n조회 우선순위:\n1. `company_id`\n2. `crno`\n3. `company_name`\n\n기업명과 식별자 매핑, 출처 URL, 수집 시각을 응답에 포함합니다.",
+        "content": "## P4-03 기업 기본정보 조회\n\nP4-01에서 최신값으로 적재한 `public.companies`를 조회하는 별도 Sub-workflow를 호출합니다.\n\n조회 우선순위:\n1. `company_id`\n2. `crno`\n3. `company_name` 부분 일치\n\n사용자 요청마다 금융위 API를 재호출하지 않고 Supabase DB에서 조회합니다.",
         "height": 280,
         "width": 390,
         "color": 5
@@ -138,7 +172,7 @@
     },
     {
       "parameters": {
-        "content": "## 현재 상태\n\n남겨둔 기능:\n- P4-01 기업 기본정보 조회\n- P4-04 네이버 지도·뉴스 검색 링크\n\n제외한 기능:\n- P4-02 금융위 재무정보\n- 재무 기반 기업평가\n- P4-05 유사기업 검색\n\n이 파일은 구현 위치와 입력·출력 계약을 보여주는 뼈대입니다.",
+        "content": "## 현재 상태\n\n남겨둔 기능:\n- P4-01 금융위 기업정보 초기 적재\n- P4-02 가상 채용공고 생성\n- P4-03 Supabase 기업정보 조회\n- 네이버 지도·뉴스 검색 링크\n\n제외한 기능:\n- 금융위 재무정보\n- 재무 기반 기업평가\n- 유사기업 검색\n\n이 파일은 BE2 라우팅과 입력·출력 계약을 보여주는 뼈대입니다.",
         "height": 300,
         "width": 390,
         "color": 2
@@ -159,14 +193,14 @@
     },
     "기업 기본정보 요청인가?": {
       "main": [
-        [{ "node": "기업 기본정보 조회 로직 자리", "type": "main", "index": 0 }],
-        [{ "node": "뉴스·지도 검색 링크 로직 자리", "type": "main", "index": 0 }]
+        [{ "node": "P4-03 기업 기본정보 조회 실행", "type": "main", "index": 0 }],
+        [{ "node": "P4-04 뉴스·지도 링크 실행", "type": "main", "index": 0 }]
       ]
     },
-    "기업 기본정보 조회 로직 자리": {
+    "P4-03 기업 기본정보 조회 실행": {
       "main": [[{ "node": "BE2 공통 응답 만들기", "type": "main", "index": 0 }]]
     },
-    "뉴스·지도 검색 링크 로직 자리": {
+    "P4-04 뉴스·지도 링크 실행": {
       "main": [[{ "node": "BE2 공통 응답 만들기", "type": "main", "index": 0 }]]
     }
   },

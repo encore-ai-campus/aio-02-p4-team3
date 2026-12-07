@@ -1,0 +1,113 @@
+{
+  "name": "P4-03 기업 기본정보 조회",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "p4-03-trigger",
+      "name": "P4-03 입력 받기",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [-760, 0]
+    },
+    {
+      "parameters": {},
+      "id": "p4-03-manual",
+      "name": "P4-03 단독 테스트 시작",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [-760, 220]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { trace_id: `manual-${Date.now()}`, request_id: `manual-${Date.now()}`, payload: { company_id: '', crno: '', company_name: '주식회사 서울프린스호텔', limit: 10 } } }];"
+      },
+      "id": "p4-03-manual-input",
+      "name": "P4-03 단독 테스트 입력",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-520, 220]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const input = $input.first()?.json ?? {};\nconst payload = input.payload ?? input;\nconst companyId = String(payload.company_id ?? input.company_id ?? '').trim();\nconst crno = String(payload.crno ?? input.crno ?? '').trim();\nconst companyName = String(payload.company_name ?? input.company_name ?? '').trim();\nconst limit = Math.max(1, Math.min(20, Number(payload.limit ?? input.limit ?? 10) || 10));\nif (!companyId && !crno && !companyName) throw new Error('company_id, crno 또는 company_name 중 하나가 필요합니다.');\nreturn [{ json: { trace_id: input.trace_id ?? null, request_id: input.request_id ?? null, company_id: companyId, crno, company_name: companyName, limit } }];"
+      },
+      "id": "p4-03-normalize",
+      "name": "P4-03 조회 조건 정규화",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-520, 0]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select\n  company_id,\n  crno,\n  business_number,\n  company_name,\n  corp_name_en,\n  ceo_name,\n  establish_date,\n  industry_code,\n  address,\n  employee_count,\n  business_summary,\n  source_system,\n  source_url,\n  as_of_date,\n  collected_at,\n  identity_status\nfrom public.companies\nwhere\n  ($1::text <> '' and company_id::text = $1)\n  or ($1::text = '' and $2::text <> '' and crno = $2)\n  or ($1::text = '' and $2::text = '' and $3::text <> '' and company_name ilike '%' || $3 || '%')\norder by company_name nulls last\nlimit $4::integer;",
+        "options": {
+          "queryReplacement": "={{ [ $json.company_id, $json.crno, $json.company_name, $json.limit ] }}"
+        }
+      },
+      "id": "p4-03-query",
+      "name": "P4-03 companies 조회",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "alwaysOutputData": true,
+      "position": [-240, 0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows = $input.all().map((item) => item.json ?? {}).filter((row) => row.company_id || row.company_name || row.crno);\nconst input = $('P4-03 조회 조건 정규화').first()?.json ?? {};\nconst found = rows.length > 0;\nconst message = found ? null : '조회된 기업이 없습니다. 기업 데이터가 부족하거나 검색 조건을 확인하세요.';\nreturn [{ json: { ok: found, workflow_id: 'P4-03', trace_id: input.trace_id ?? null, request_id: input.request_id ?? null, data: { companies: rows, count: rows.length, lookup: { company_id: input.company_id || null, crno: input.crno || null, company_name: input.company_name || null } }, warnings: found ? [] : [message], evidence: [{ title: 'Supabase PostgreSQL companies', source: 'public.companies' }], error: found ? null : { code: 'NO_RESULT', message, retryable: false }, metrics: { input_count: 1, output_count: rows.length, duration_ms: null } } }];"
+      },
+      "id": "p4-03-result",
+      "name": "P4-03 기업정보 조회 응답",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [40, 0]
+    },
+    {
+      "parameters": {
+        "content": "## P4-03 기업 기본정보 조회\n\nP4-01이 저장한 `public.companies`를 요청 시점에 조회합니다.\n\n조회 우선순위:\n1. company_id\n2. crno\n3. company_name 부분 일치\n\n금융위 API를 매 요청마다 호출하지 않습니다. 이 워크플로우는 DB 조회 전용입니다.",
+        "height": 250,
+        "width": 390,
+        "color": 5
+      },
+      "id": "p4-03-note",
+      "name": "P4-03 조회 안내",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-700, -300]
+    }
+  ],
+  "connections": {
+    "P4-03 입력 받기": {
+      "main": [
+        [{ "node": "P4-03 조회 조건 정규화", "type": "main", "index": 0 }]
+      ]
+    },
+    "P4-03 단독 테스트 시작": {
+      "main": [
+        [{ "node": "P4-03 단독 테스트 입력", "type": "main", "index": 0 }]
+      ]
+    },
+    "P4-03 단독 테스트 입력": {
+      "main": [
+        [{ "node": "P4-03 조회 조건 정규화", "type": "main", "index": 0 }]
+      ]
+    },
+    "P4-03 조회 조건 정규화": {
+      "main": [[{ "node": "P4-03 companies 조회", "type": "main", "index": 0 }]]
+    },
+    "P4-03 companies 조회": {
+      "main": [
+        [{ "node": "P4-03 기업정보 조회 응답", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1", "timezone": "Asia/Seoul" },
+  "versionId": "p4-03-company-lookup-v1",
+  "meta": { "templateCredsSetupCompleted": false },
+  "pinData": {},
+  "tags": []
+}
