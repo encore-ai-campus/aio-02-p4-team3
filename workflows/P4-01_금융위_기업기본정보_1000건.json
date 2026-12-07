@@ -1,0 +1,154 @@
+{
+  "name": "P4-01 금융위 기업기본정보 초기 적재 최신값",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "p4-01-manual",
+      "name": "P4-01-01 Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [-900, 0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const TOTAL_PAGES = 10;\nconst ROWS_PER_PAGE = 100;\nreturn Array.from({ length: TOTAL_PAGES }, (_, index) => ({\n  json: {\n    pageNo: String(index + 1),\n    numOfRows: String(ROWS_PER_PAGE),\n    resultType: 'json'\n  }\n}));"
+      },
+      "id": "p4-01-page-list",
+      "name": "P4-01-02 수집 페이지 설정",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-680, 0]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://apis.data.go.kr/1160100/service/GetCorpBasicInfoService_V2/getCorpOutline_V2",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "ServiceKey",
+              "value": "REPLACE_WITH_DATA_PORTAL_SERVICE_KEY"
+            },
+            {
+              "name": "pageNo",
+              "value": "={{ $json.pageNo }}"
+            },
+            {
+              "name": "numOfRows",
+              "value": "={{ $json.numOfRows }}"
+            },
+            {
+              "name": "resultType",
+              "value": "={{ $json.resultType }}"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 5000
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          },
+          "timeout": 120000
+        }
+      },
+      "id": "p4-01-http",
+      "name": "P4-01-03 금융위 기업개요조회",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-440, 0],
+      "settings": {
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 15000
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const inputs = $input.all();\nconst checked = [];\nfor (let index = 0; index < inputs.length; index += 1) {\n  const root = inputs[index].json ?? {};\n  const response = root.response ?? root;\n  const header = response.header ?? root.header ?? {};\n  const body = response.body ?? root.body ?? {};\n  const resultCode = String(header.resultCode ?? '').trim();\n  const resultMessage = String(header.resultMsg ?? '').trim();\n  const pageNo = Number(body.pageNo ?? root.pageNo ?? index + 1);\n  const rawItems = body?.items?.item ?? body?.items ?? [];\n  const items = Array.isArray(rawItems) ? rawItems : rawItems ? [rawItems] : [];\n  checked.push({\n    json: {\n      ...root,\n      _p4: {\n        valid: resultCode === '00' && items.length > 0,\n        resultCode: resultCode || 'UNKNOWN',\n        resultMessage,\n        pageNo,\n        totalCount: Number(body.totalCount ?? 0),\n        itemCount: items.length\n      }\n    }\n  });\n}\nreturn checked;"
+      },
+      "id": "p4-01-validate",
+      "name": "P4-01-04 응답 형식 검증",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-200, 0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const inputs = $input.all();\nconst sourceUrl = 'https://apis.data.go.kr/1160100/service/GetCorpBasicInfoService_V2/getCorpOutline_V2';\nconst text = (value) => { if (value === undefined || value === null) return null; const result = String(value).trim(); return result === '' ? null : result; };\nconst first = (...values) => values.find((value) => text(value) !== null);\nconst digits = (value) => { const result = (text(value) ?? '').replace(/\\D/g, ''); return !result || /^0+$/.test(result) ? null : result; };\nconst date = (value) => { const result = (text(value) ?? '').replace(/\\D/g, ''); return /^\\d{8}$/.test(result) ? result.slice(0, 4) + '-' + result.slice(4, 6) + '-' + result.slice(6, 8) : null; };\nconst integer = (value) => { const result = Number((text(value) ?? '').replace(/,/g, '')); return Number.isFinite(result) ? Math.trunc(result) : null; };\nconst keyText = (value) => String(value ?? '').trim().toLowerCase().replace(/\\s+/g, ' ');\nconst hash = (value) => { let result = 2166136261; const source = String(value ?? ''); for (let index = 0; index < source.length; index += 1) { result ^= source.charCodeAt(index); result += (result << 1) + (result << 4) + (result << 7) + (result << 8) + (result << 24); } return (result >>> 0).toString(16); };\nconst dateRank = (row) => { const value = String(first(row.lastOpegDt, row.fssCorpChgDtm, row.fstOpegDt) ?? '').replace(/\\D/g, ''); return Number(value || 0); };\nconst collectedAt = new Date().toISOString();\nconst deduped = new Map();\nconst warnings = [];\nlet apiTotalCount = 0;\nfor (const input of inputs) {\n  const root = input.json ?? {};\n  const response = root.response ?? root;\n  const header = response.header ?? root.header ?? {};\n  const body = response.body ?? root.body ?? {};\n  const resultCode = text(header.resultCode) ?? 'UNKNOWN';\n  const resultMessage = text(header.resultMsg) ?? '';\n  const pageNo = Number(body.pageNo ?? root._p4?.pageNo ?? 0);\n  apiTotalCount = Math.max(apiTotalCount, Number(body.totalCount ?? root._p4?.totalCount ?? 0));\n  if (resultCode !== '00') { warnings.push('pageNo=' + pageNo + ': ' + resultCode + ' ' + resultMessage); continue; }\n  const rawItems = body?.items?.item ?? body?.items ?? [];\n  const rows = Array.isArray(rawItems) ? rawItems : rawItems ? [rawItems] : [];\n  for (const row of rows) {\n    if (!row || typeof row !== 'object') continue;\n    const crno = digits(first(row.crno, row.corpRegNo));\n    const businessNumber = digits(first(row.bzno, row.businessNumber));\n    const companyName = text(first(row.corpNm, row.enpPbanCmpyNm));\n    const corpNameEn = text(first(row.corpEnsnNm, row.corpNameEn));\n    const ceoName = text(first(row.enpRprFnm, row.ceoName));\n    const establishDate = date(first(row.enpEstbDt, row.establishDate));\n    const industryCode = text(first(row.sicCd, row.sicNm, row.industryCode));\n    const address = text(first(row.enpBsadr, row.enpDtadr, row.address));\n    const employeeCount = integer(first(row.enpEmpeCnt, row.employeeCount));\n    const businessSummary = text(first(row.enpMainBizNm, row.enpMainBizCn, row.businessSummary));\n    const missingFields = [];\n    if (!crno) missingFields.push('crno');\n    if (!businessNumber) missingFields.push('business_number');\n    if (!companyName) missingFields.push('company_name');\n    if (!address) missingFields.push('address');\n    const stableIdentity = [companyName, corpNameEn, address].map(keyText).join('|');\n    const externalKey = crno ? 'fsc:crno:' + crno : businessNumber ? 'fsc:bzno:' + businessNumber : 'fsc:fallback:' + hash(stableIdentity);\n    const identityStatus = crno ? 'confirmed' : businessNumber ? 'provisional' : 'unresolved';\n    const company = { crno, business_number: businessNumber, company_name: companyName, corp_name_en: corpNameEn, ceo_name: ceoName, establish_date: establishDate, industry_code: industryCode, address, employee_count: employeeCount, business_summary: businessSummary, source_system: 'fsc_corp_basic', source_url: sourceUrl, as_of_date: null, collected_at: collectedAt, raw_payload: row, missing_fields: missingFields, ingest_status: 'success', external_key: externalKey, identity_status: identityStatus, _source_date_rank: dateRank(row) };\n    const previous = deduped.get(externalKey);\n    if (!previous || company._source_date_rank >= previous.json.company._source_date_rank) deduped.set(externalKey, { json: { company } });\n  }\n}\nif (!deduped.size) throw new Error('금융위원회 기업정보 결과가 없습니다. ' + warnings.join(' | '));\nreturn Array.from(deduped.values()).map((item) => { delete item.json.company._source_date_rank; item.json.collection_meta = { api_total_count: apiTotalCount, warning_count: warnings.length, warnings }; return item; });"
+      },
+      "id": "p4-01-normalize",
+      "name": "P4-01-05 응답 정규화·중복 제거",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [40, 0]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "insert into public.companies (\n  crno, business_number, company_name, corp_name_en, ceo_name,\n  establish_date, industry_code, address, employee_count,\n  business_summary, source_system, source_url, as_of_date,\n  collected_at, raw_payload, missing_fields, ingest_status,\n  external_key, identity_status\n)\nvalues (\n  $1, $2, $3, $4, $5, $6::date, $7, $8, $9, $10, $11, $12,\n  $13::date, $14::timestamptz, $15::jsonb, $16::text[], 'success',\n  $17, $18\n)\non conflict (external_key) do update set\n  crno = excluded.crno, business_number = excluded.business_number,\n  company_name = excluded.company_name, corp_name_en = excluded.corp_name_en,\n  ceo_name = excluded.ceo_name, establish_date = excluded.establish_date,\n  industry_code = excluded.industry_code, address = excluded.address,\n  employee_count = excluded.employee_count, business_summary = excluded.business_summary,\n  source_system = excluded.source_system, source_url = excluded.source_url,\n  as_of_date = excluded.as_of_date, collected_at = excluded.collected_at,\n  raw_payload = excluded.raw_payload, missing_fields = excluded.missing_fields,\n  ingest_status = excluded.ingest_status, identity_status = excluded.identity_status\nreturning company_id, external_key, company_name, collected_at;",
+        "options": {
+          "queryReplacement": "={{ [ $json.company.crno, $json.company.business_number, $json.company.company_name, $json.company.corp_name_en, $json.company.ceo_name, $json.company.establish_date, $json.company.industry_code, $json.company.address, $json.company.employee_count, $json.company.business_summary, $json.company.source_system, $json.company.source_url, $json.company.as_of_date, $json.company.collected_at, $json.company.raw_payload, Array.isArray($json.company.missing_fields) ? ($json.company.missing_fields.length ? '{' + $json.company.missing_fields.join(',') + '}' : '{}') : '{}', $json.company.external_key, $json.company.identity_status ] }}"
+        }
+      },
+      "id": "p4-01-upsert",
+      "name": "P4-01-06 companies 최신값 Upsert",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [300, 0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows = $input.all().map((item) => item.json ?? {}); const first = rows[0] ?? {}; const meta = first.collection_meta ?? {}; return [{ json: { ok: true, workflow_id: 'P4-01', data: { saved_count: rows.length, api_total_count: meta.api_total_count ?? null, mode: 'latest_only', deduplication_key: 'external_key' }, warnings: meta.warnings ?? [], evidence: [{ title: '금융위원회 기업기본정보 API', url: 'https://apis.data.go.kr/1160100/service/GetCorpBasicInfoService_V2/getCorpOutline_V2' }], error: null, metrics: { duration_ms: null } } }];"
+      },
+      "id": "p4-01-result",
+      "name": "P4-01-08 실행 결과 요약",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [560, 0]
+    }
+  ],
+  "connections": {
+    "P4-01-01 Manual Trigger": {
+      "main": [[{ "node": "P4-01-02 수집 페이지 설정", "type": "main", "index": 0 }]]
+    },
+    "P4-01-02 수집 페이지 설정": {
+      "main": [[{ "node": "P4-01-03 금융위 기업개요조회", "type": "main", "index": 0 }]]
+    },
+    "P4-01-03 금융위 기업개요조회": {
+      "main": [[{ "node": "P4-01-04 응답 형식 검증", "type": "main", "index": 0 }]]
+    },
+    "P4-01-04 응답 형식 검증": {
+      "main": [[{ "node": "P4-01-05 응답 정규화·중복 제거", "type": "main", "index": 0 }]]
+    },
+    "P4-01-05 응답 정규화·중복 제거": {
+      "main": [[{ "node": "P4-01-06 companies 최신값 Upsert", "type": "main", "index": 0 }]]
+    },
+    "P4-01-06 companies 최신값 Upsert": {
+      "main": [[{ "node": "P4-01-08 실행 결과 요약", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Seoul"
+  },
+  "versionId": "p4-01-latest-only-v2",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {},
+  "tags": []
+}

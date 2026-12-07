@@ -1,0 +1,75 @@
+{
+  "name": "P4-05 유사 기업 검색",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "p4-05-manual",
+      "name": "P4-05-01 Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [-900, 0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { crno: '', company_name: '메리츠자산운용', top_k: 5 } }];"
+      },
+      "id": "p4-05-input",
+      "name": "P4-05-02 유사 기업 입력 설정",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-680, 0]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select\n  c.company_id, c.crno, c.company_name, c.corp_name_en,\n  c.industry_code, c.address, c.employee_count, c.business_summary,\n  c.source_url, c.as_of_date, c.collected_at,\n  lf.fiscal_year, lf.revenue, lf.operating_profit, lf.assets,\n  lf.liabilities, lf.capital, lf.net_income, lf.currency, lf.unit\nfrom public.companies c\nleft join lateral (\n  select f.fiscal_year, f.revenue, f.operating_profit, f.assets,\n    f.liabilities, f.capital, f.net_income, f.currency, f.unit\n  from public.company_financials f\n  where f.company_id = c.company_id\n  order by f.fiscal_year desc, f.statement_type\n  limit 1\n) lf on true\nwhere (\n  ($1 <> '' and c.crno = $1)\n  or ($1 = '' and $2 <> '' and c.company_name ilike '%' || $2 || '%')\n)\norder by c.company_name\nlimit 1;",
+        "options": {
+          "queryReplacement": "={{ [ $json.crno || '', $json.company_name || '' ] }}"
+        }
+      },
+      "id": "p4-05-target",
+      "name": "P4-05-03 기준 기업 및 최신 재무정보 조회",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [-420, 0]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "with target as (\n  select\n    $1::uuid as company_id,\n    nullif($2, '')::text as industry_code,\n    nullif($3, '')::numeric as employee_count,\n    nullif($4, '')::numeric as revenue,\n    nullif($5, '')::numeric as assets\n), candidate_financials as (\n  select distinct on (f.company_id)\n    f.company_id, f.fiscal_year, f.revenue, f.assets,\n    f.operating_profit, f.liabilities, f.currency, f.unit\n  from public.company_financials f\n  order by f.company_id, f.fiscal_year desc, f.statement_type\n)\nselect\n  c.company_id, c.crno, c.company_name, c.corp_name_en,\n  c.industry_code, c.address, c.employee_count, c.business_summary,\n  cf.fiscal_year, cf.revenue, cf.assets, cf.operating_profit,\n  cf.liabilities, cf.currency, cf.unit,\n  round((\n    case when t.industry_code is not null\n      and t.industry_code <> ''\n      and c.industry_code = t.industry_code then 50 else 0 end\n    + case when t.employee_count is not null and t.employee_count > 0\n      and c.employee_count is not null and c.employee_count > 0 then\n        20 - least(20, abs(c.employee_count - t.employee_count)\n          / greatest(c.employee_count, t.employee_count) * 20)\n      else 0 end\n    + case when t.revenue is not null and t.revenue > 0\n      and cf.revenue is not null and cf.revenue > 0 then\n        15 - least(15, abs(cf.revenue - t.revenue)\n          / greatest(abs(cf.revenue), abs(t.revenue), 1) * 15)\n      else 0 end\n    + case when t.assets is not null and t.assets > 0\n      and cf.assets is not null and cf.assets > 0 then\n        15 - least(15, abs(cf.assets - t.assets)\n          / greatest(abs(cf.assets), abs(t.assets), 1) * 15)\n      else 0 end\n  )::numeric, 2) as similarity_score,\n  array_remove(array[\n    case when t.industry_code is not null and c.industry_code = t.industry_code then '동일 업종' end,\n    case when t.employee_count is not null and c.employee_count is not null then '직원 수 비교' end,\n    case when t.revenue is not null and cf.revenue is not null then '매출 비교' end,\n    case when t.assets is not null and cf.assets is not null then '자산 비교' end\n  ], null) as comparison_reasons\nfrom public.companies c\ncross join target t\nleft join candidate_financials cf on cf.company_id = c.company_id\nwhere c.company_id <> t.company_id\norder by similarity_score desc nulls last, c.company_name\nlimit $6::integer;",
+        "options": {
+          "queryReplacement": "={{ [ $json.company_id, $json.industry_code || '', $json.employee_count, $json.revenue, $json.assets, Number($('P4-05-02 유사 기업 입력 설정').first().json.top_k || 5) ] }}"
+        }
+      },
+      "id": "p4-05-search",
+      "name": "P4-05-04 유사 기업 검색",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [-100, 0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const target = $('P4-05-03 기준 기업 및 최신 재무정보 조회').first()?.json ?? {};\nconst results = $input.all().map((item) => item.json ?? {}).map((row, index) => ({\n  rank: index + 1,\n  company_id: row.company_id,\n  crno: row.crno,\n  company_name: row.company_name,\n  corp_name_en: row.corp_name_en,\n  industry_code: row.industry_code,\n  address: row.address,\n  employee_count: row.employee_count,\n  fiscal_year: row.fiscal_year,\n  revenue: row.revenue,\n  assets: row.assets,\n  similarity_score: row.similarity_score,\n  comparison_reasons: row.comparison_reasons ?? [],\n  business_summary: row.business_summary\n}));\nif (!target.company_id) throw new Error('기준 기업을 찾지 못했습니다. P4-05-02의 crno 또는 company_name을 확인하세요.');\nreturn [{ json: { ok: true, workflow_id: 'P4-05', data: { target: { company_id: target.company_id, crno: target.crno, company_name: target.company_name, industry_code: target.industry_code, employee_count: target.employee_count, latest_financial: { fiscal_year: target.fiscal_year, revenue: target.revenue, assets: target.assets } }, results, search_method: 'structured_company_similarity', handoff_domain: 'company' }, warnings: results.length ? [] : ['유사 기업 결과가 없습니다. P4-01 기업정보 또는 P4-02 재무정보를 확인하세요.'], evidence: [{ title: '기업 기본정보', source: 'public.companies' }, { title: '기업 재무정보', source: 'public.company_financials' }], error: null, metrics: { input_count: 1, output_count: results.length, duration_ms: null } } }];"
+      },
+      "id": "p4-05-result",
+      "name": "P4-05-05 유사 기업 응답",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [180, 0]
+    }
+  ],
+  "connections": {
+    "P4-05-01 Manual Trigger": { "main": [[{ "node": "P4-05-02 유사 기업 입력 설정", "type": "main", "index": 0 }]] },
+    "P4-05-02 유사 기업 입력 설정": { "main": [[{ "node": "P4-05-03 기준 기업 및 최신 재무정보 조회", "type": "main", "index": 0 }]] },
+    "P4-05-03 기준 기업 및 최신 재무정보 조회": { "main": [[{ "node": "P4-05-04 유사 기업 검색", "type": "main", "index": 0 }]] },
+    "P4-05-04 유사 기업 검색": { "main": [[{ "node": "P4-05-05 유사 기업 응답", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1", "timezone": "Asia/Seoul" },
+  "versionId": "p4-05-company-similarity-v1",
+  "meta": { "templateCredsSetupCompleted": false },
+  "pinData": {},
+  "tags": []
+}

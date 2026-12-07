@@ -1,0 +1,87 @@
+{
+  "name": "P4-03 기업 평가 및 분석",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "p4-03-manual",
+      "name": "P4-03-01 Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [-900, 0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { crno: '', company_name: '메리츠자산운용', analysis_version: 'v1' } }];"
+      },
+      "id": "p4-03-input",
+      "name": "P4-03-02 분석 입력 설정",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-680, 0]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select\n  c.company_id, c.crno, c.company_name, c.corp_name_en,\n  c.ceo_name, c.industry_code, c.address, c.employee_count,\n  c.business_summary, c.source_url as company_source_url,\n  c.as_of_date as company_as_of_date, c.collected_at as company_collected_at,\n  coalesce(jsonb_agg(\n    jsonb_build_object(\n      'fiscal_year', f.fiscal_year,\n      'statement_type', f.statement_type,\n      'revenue', f.revenue,\n      'operating_profit', f.operating_profit,\n      'assets', f.assets,\n      'liabilities', f.liabilities,\n      'capital', f.capital,\n      'net_income', f.net_income,\n      'currency', f.currency,\n      'unit', f.unit,\n      'source_url', f.source_url,\n      'collected_at', f.collected_at\n    ) order by f.fiscal_year desc, f.statement_type\n  ) filter (where f.financial_id is not null), '[]'::jsonb) as financials\nfrom public.companies c\nleft join public.company_financials f on f.company_id = c.company_id\nwhere (\n  ($1 <> '' and c.crno = $1)\n  or ($1 = '' and $2 <> '' and c.company_name ilike '%' || $2 || '%')\n)\ngroup by c.company_id\norder by c.company_name\nlimit 1;",
+        "options": {
+          "queryReplacement": "={{ [ $json.crno || '', $json.company_name || '' ] }}"
+        }
+      },
+      "id": "p4-03-target",
+      "name": "P4-03-03 분석 대상 및 재무정보 조회",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [-420, 0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows = $input.all().map((item) => item.json ?? {});\nif (!rows.length) throw new Error('분석 대상 기업을 찾지 못했습니다. P4-03-02의 crno 또는 company_name을 확인하세요.');\n\nconst clamp = (value) => Math.max(0, Math.min(100, Number(value) || 0));\nconst numberValue = (value) => {\n  if (value === null || value === undefined || value === '') return null;\n  const parsed = Number(String(value).replace(/,/g, ''));\n  return Number.isFinite(parsed) ? parsed : null;\n};\nconst text = (value) => value === null || value === undefined ? null : String(value).trim() || null;\nconst parseFinancials = (value) => {\n  if (Array.isArray(value)) return value;\n  if (typeof value === 'string') {\n    try { return JSON.parse(value); } catch { return []; }\n  }\n  return [];\n};\n\nreturn rows.map((row) => {\n  const financials = parseFinancials(row.financials)\n    .map((item) => ({\n      ...item,\n      fiscal_year: Number(item.fiscal_year),\n      revenue: numberValue(item.revenue),\n      operating_profit: numberValue(item.operating_profit),\n      assets: numberValue(item.assets),\n      liabilities: numberValue(item.liabilities),\n      capital: numberValue(item.capital),\n      net_income: numberValue(item.net_income)\n    }))\n    .filter((item) => Number.isFinite(item.fiscal_year))\n    .sort((a, b) => b.fiscal_year - a.fiscal_year);\n\n  const latest = financials[0] ?? null;\n  const prior = financials.find((item) => item.fiscal_year < latest?.fiscal_year) ?? null;\n  const revenueGrowthPct = latest?.revenue !== null && latest?.revenue !== undefined && prior?.revenue ? ((latest.revenue - prior.revenue) / Math.abs(prior.revenue)) * 100 : null;\n  const operatingMarginPct = latest?.revenue ? (latest.operating_profit / Math.abs(latest.revenue)) * 100 : null;\n  const debtRatioPct = latest?.assets ? (latest.liabilities / Math.abs(latest.assets)) * 100 : null;\n\n  const growthScore = revenueGrowthPct === null ? 50 : clamp(50 + revenueGrowthPct * 2);\n  const marginScore = operatingMarginPct === null ? 50 : operatingMarginPct >= 10 ? 90 : operatingMarginPct >= 0 ? 70 : 20;\n  const debtScore = debtRatioPct === null ? 50 : debtRatioPct <= 50 ? 90 : debtRatioPct <= 100 ? 70 : debtRatioPct <= 200 ? 50 : 25;\n  const stabilityScore = clamp((marginScore + debtScore) / 2);\n  const employeeCount = numberValue(row.employee_count);\n  const scaleScore = employeeCount === null || employeeCount <= 0 ? (latest?.assets !== null && latest?.assets !== undefined ? 60 : 40) : employeeCount >= 1000 ? 95 : employeeCount >= 250 ? 80 : employeeCount >= 50 ? 60 : 35;\n  const overallScore = clamp(growthScore * 0.35 + stabilityScore * 0.40 + scaleScore * 0.25);\n\n  const evidence = [\n    { metric: 'latest_fiscal_year', value: latest?.fiscal_year ?? null, source_field: 'company_financials.fiscal_year' },\n    { metric: 'revenue_growth_pct', value: revenueGrowthPct === null ? null : Number(revenueGrowthPct.toFixed(2)), source_field: 'company_financials.revenue' },\n    { metric: 'operating_margin_pct', value: operatingMarginPct === null ? null : Number(operatingMarginPct.toFixed(2)), source_field: 'company_financials.operating_profit/revenue' },\n    { metric: 'debt_ratio_pct', value: debtRatioPct === null ? null : Number(debtRatioPct.toFixed(2)), source_field: 'company_financials.liabilities/assets' },\n    { metric: 'employee_count', value: employeeCount, source_field: 'companies.employee_count' }\n  ];\n  const available = financials.length ? `최근 ${latest.fiscal_year}년 재무정보와 ${financials.length}개 재무 레코드를 기준으로` : '저장된 재무정보가 없어 기업 기본정보를 기준으로';\n  const summary = `${row.company_name ?? '기업'}은(는) ${available} 성장성 ${growthScore.toFixed(1)}점, 안정성 ${stabilityScore.toFixed(1)}점, 규모 ${scaleScore.toFixed(1)}점으로 평가되었습니다. 종합점수는 ${overallScore.toFixed(1)}점이며, 점수는 저장된 수치에 기반한 참고용 결과입니다.`;\n  const asOfDate = latest?.fiscal_year ? `${latest.fiscal_year}-12-31` : text(row.company_as_of_date) ?? new Date().toISOString().slice(0, 10);\n\n  return { json: { analysis: { company_id: row.company_id, crno: row.crno, company_name: row.company_name, analysis_version: 'v1', as_of_date: asOfDate, growth_score: Number(growthScore.toFixed(2)), stability_score: Number(stabilityScore.toFixed(2)), scale_score: Number(scaleScore.toFixed(2)), overall_score: Number(overallScore.toFixed(2)), summary, evidence, financial_snapshot: { latest, prior, financial_count: financials.length }, source_system: 'p4-03-code-analysis', created_at: new Date().toISOString() } } };\n});"
+      },
+      "id": "p4-03-calc",
+      "name": "P4-03-04 성장성·안정성·규모 지표 계산",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-140, 0]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "insert into public.company_analysis (\n  company_id, crno, analysis_version, as_of_date,\n  growth_score, stability_score, scale_score, overall_score,\n  summary, evidence, financial_snapshot, source_system\n)\nvalues (\n  $1, $2, $3, $4::date, $5, $6, $7, $8,\n  $9, $10::jsonb, $11::jsonb, $12\n)\non conflict (company_id, analysis_version) do update set\n  crno = excluded.crno, as_of_date = excluded.as_of_date,\n  growth_score = excluded.growth_score, stability_score = excluded.stability_score,\n  scale_score = excluded.scale_score, overall_score = excluded.overall_score,\n  summary = excluded.summary, evidence = excluded.evidence,\n  financial_snapshot = excluded.financial_snapshot, source_system = excluded.source_system,\n  updated_at = now()\nreturning analysis_id, company_id, crno, analysis_version, as_of_date, overall_score, summary, updated_at;",
+        "options": {
+          "queryReplacement": "={{ [ $json.analysis.company_id, $json.analysis.crno, $json.analysis.analysis_version, $json.analysis.as_of_date, $json.analysis.growth_score, $json.analysis.stability_score, $json.analysis.scale_score, $json.analysis.overall_score, $json.analysis.summary, $json.analysis.evidence, $json.analysis.financial_snapshot, $json.analysis.source_system ] }}"
+        }
+      },
+      "id": "p4-03-save",
+      "name": "P4-03-05 기업 분석 결과 Upsert",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [120, 0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows = $input.all().map((item) => item.json ?? {});\nreturn [{ json: { ok: true, workflow_id: 'P4-03', data: { saved_count: rows.length, analysis: rows }, warnings: [], evidence: [{ title: '금융위원회 기업 재무정보', url: 'https://www.data.go.kr/data/15043459/openapi.do' }], error: null, metrics: { input_count: rows.length, output_count: rows.length, duration_ms: null } } }];"
+      },
+      "id": "p4-03-result",
+      "name": "P4-03-06 분석 결과 응답",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [380, 0]
+    }
+  ],
+  "connections": {
+    "P4-03-01 Manual Trigger": { "main": [[{ "node": "P4-03-02 분석 입력 설정", "type": "main", "index": 0 }]] },
+    "P4-03-02 분석 입력 설정": { "main": [[{ "node": "P4-03-03 분석 대상 및 재무정보 조회", "type": "main", "index": 0 }]] },
+    "P4-03-03 분석 대상 및 재무정보 조회": { "main": [[{ "node": "P4-03-04 성장성·안정성·규모 지표 계산", "type": "main", "index": 0 }]] },
+    "P4-03-04 성장성·안정성·규모 지표 계산": { "main": [[{ "node": "P4-03-05 기업 분석 결과 Upsert", "type": "main", "index": 0 }]] },
+    "P4-03-05 기업 분석 결과 Upsert": { "main": [[{ "node": "P4-03-06 분석 결과 응답", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1", "timezone": "Asia/Seoul" },
+  "versionId": "p4-03-analysis-v1",
+  "meta": { "templateCredsSetupCompleted": false },
+  "pinData": {},
+  "tags": []
+}

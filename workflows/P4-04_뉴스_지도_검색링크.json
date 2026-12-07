@@ -1,0 +1,69 @@
+{
+  "name": "P4-04 뉴스·지도 검색 링크 생성",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "p4-04-manual",
+      "name": "P4-04-01 Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [-800, 0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { company_name: '메리츠자산운용', address: '', crno: '' } }];"
+      },
+      "id": "p4-04-input",
+      "name": "P4-04-02 입력 설정",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-580, 0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $input.all();\nreturn items.map((item) => {\n  const input = item.json ?? {};\n  const companyName = String(input.company_name ?? '').trim();\n  const address = String(input.address ?? '').trim();\n  const mapQuery = address || companyName;\n  const newsQuery = companyName || address;\n  if (!mapQuery && !newsQuery) throw new Error('기업명 또는 주소를 입력하세요.');\n  return { json: { company_name: companyName || null, address: address || null, crno: input.crno || null, map_query: mapQuery, news_query: newsQuery } };\n});"
+      },
+      "id": "p4-04-query",
+      "name": "P4-04-03 검색어 구성",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-340, 0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $input.all().map((item) => {\n  const input = item.json ?? {};\n  const mapQuery = String(input.map_query ?? '').trim();\n  const newsQuery = String(input.news_query ?? '').trim();\n  const mapUrl = mapQuery ? `https://map.naver.com/p/search/${encodeURIComponent(mapQuery)}` : null;\n  const newsUrl = newsQuery ? `https://search.naver.com/search.naver?where=news&query=${encodeURIComponent(newsQuery)}` : null;\n  return { json: { ...input, map_url: mapUrl, news_url: newsUrl, source_type: 'search_link', fetched: false, note: '검색 링크만 제공하며 원문을 자동 수집하거나 분석하지 않습니다.' } };\n});"
+      },
+      "id": "p4-04-links",
+      "name": "P4-04-04 네이버 지도·뉴스 링크 생성",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-80, 0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows = $input.all().map((item) => item.json ?? {});\nreturn [{ json: { ok: true, workflow_id: 'P4-04', data: rows, warnings: [], evidence: [{ title: '네이버 지도 검색', type: 'search_link' }, { title: '네이버 뉴스 검색', type: 'search_link' }], error: null, metrics: { input_count: rows.length, output_count: rows.length, duration_ms: null } } }];"
+      },
+      "id": "p4-04-result",
+      "name": "P4-04-05 링크 응답",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [180, 0]
+    }
+  ],
+  "connections": {
+    "P4-04-01 Manual Trigger": { "main": [[{ "node": "P4-04-02 입력 설정", "type": "main", "index": 0 }]] },
+    "P4-04-02 입력 설정": { "main": [[{ "node": "P4-04-03 검색어 구성", "type": "main", "index": 0 }]] },
+    "P4-04-03 검색어 구성": { "main": [[{ "node": "P4-04-04 네이버 지도·뉴스 링크 생성", "type": "main", "index": 0 }]] },
+    "P4-04-04 네이버 지도·뉴스 링크 생성": { "main": [[{ "node": "P4-04-05 링크 응답", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1", "timezone": "Asia/Seoul" },
+  "versionId": "p4-04-links-v1",
+  "meta": { "templateCredsSetupCompleted": false },
+  "pinData": {},
+  "tags": []
+}

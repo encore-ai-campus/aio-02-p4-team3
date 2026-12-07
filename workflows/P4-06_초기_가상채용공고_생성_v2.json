@@ -1,0 +1,84 @@
+{
+  "name": "P4-06 초기 가상 채용공고 생성 v2",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "p4-06-v2-manual",
+      "name": "P4-06-01 Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [-900, 0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [{ json: { target_company_count: 600, generation_run_key: 'initial-2026-12-07', seed: 'connectjob-initial-2026-12-07-v2', base_date: '2026-12-07' } }];"
+      },
+      "id": "p4-06-v2-config",
+      "name": "P4-06-02 생성 기준 설정",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-680, 0]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select\n  c.company_id, c.crno, c.company_name, c.industry_code,\n  c.address, c.business_summary, c.employee_count,\n  lf.fiscal_year, lf.revenue, lf.assets\nfrom public.companies c\nleft join lateral (\n  select f.fiscal_year, f.revenue, f.assets\n  from public.company_financials f\n  where f.company_id = c.company_id\n  order by f.fiscal_year desc, f.statement_type\n  limit 1\n) lf on true\nwhere c.company_name is not null\n  and btrim(c.company_name) <> ''\n  and c.crno is not null\n  and c.crno !~ '^0+$'\norder by c.company_id;"
+      },
+      "id": "p4-06-v2-companies",
+      "name": "P4-06-03 기업 후보 조회",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [-440, 0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const config = $('P4-06-02 생성 기준 설정').first()?.json ?? {};\nconst input = $input.all().map((item) => item.json ?? {});\nconst targetCount = Number(config.target_company_count ?? 600);\nconst runKey = String(config.generation_run_key ?? 'initial');\nconst seed = String(config.seed ?? runKey);\nconst baseDate = new Date(`${String(config.base_date ?? new Date().toISOString().slice(0, 10))}T09:00:00+09:00`);\nif (!Number.isFinite(baseDate.getTime())) throw new Error('base_date 형식이 올바르지 않습니다. YYYY-MM-DD 형식을 사용하세요.');\nif (input.length < targetCount) throw new Error(`기업 후보가 ${input.length}개라서 ${targetCount}개를 선택할 수 없습니다.`);\n\nconst hash = (value) => { let h = 2166136261; for (const char of String(value)) { h ^= char.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };\nconst rngFor = (value) => { let state = hash(`${seed}:${value}`); return () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 4294967296; }; };\nconst numberValue = (value) => { const parsed = Number(String(value ?? '').replace(/,/g, '')); return Number.isFinite(parsed) ? parsed : 0; };\nconst safe = (value, fallback = '') => String(value ?? fallback).trim();\nconst iso = (date) => date.toISOString();\nconst simpleHash = (value) => String(hash(value)).padStart(10, '0');\nconst shuffled = (items, random) => [...items].sort(() => random() - 0.5);\nconst categories = ['소프트웨어·개발', '데이터·AI', '기획·PM', '영업·마케팅', '재무·회계', '인사·총무', '연구개발', '생산·품질', '보안·인프라', '고객지원'];\nconst skillsByCategory = {\n  '소프트웨어·개발': { required: ['Python', 'Java', 'JavaScript', 'TypeScript', 'Git', 'REST API'], preferred: ['Docker', 'AWS', 'PostgreSQL', '테스트 자동화'], benefits: ['기술교육비 지원', '유연근무', '개발 장비 지원'] },\n  '데이터·AI': { required: ['Python', 'SQL', 'pandas', '통계 분석'], preferred: ['scikit-learn', 'Airflow', 'Tableau', 'Power BI'], benefits: ['데이터 교육 지원', '컨퍼런스 참가 지원', '유연근무'] },\n  '기획·PM': { required: ['문서 작성', '요구사항 분석', '프로젝트 관리'], preferred: ['Jira', 'Notion', 'SQL', 'Agile'], benefits: ['직무 교육 지원', '유연근무', '도서 구입 지원'] },\n  '영업·마케팅': { required: ['시장 조사', '제안서 작성', '커뮤니케이션'], preferred: ['CRM', 'GA4', 'SEO', '콘텐츠 기획'], benefits: ['성과 인센티브', '교육비 지원', '유연근무'] },\n  '재무·회계': { required: ['회계 원리', 'Excel', '재무제표 분석'], preferred: ['ERP', '세무 지식', 'SQL', '금융 데이터'], benefits: ['자격증 취득 지원', '식대 지원', '교육비 지원'] },\n  '인사·총무': { required: ['인사 운영', '문서 작성', '커뮤니케이션'], preferred: ['HRIS', '노무 지식', 'Excel', '채용 브랜딩'], benefits: ['선택적 복지', '유연근무', '직무 교육 지원'] },\n  '연구개발': { required: ['실험 설계', '기술 문서 작성', '문제 해결'], preferred: ['Python', 'MATLAB', 'CAD', '특허 조사'], benefits: ['연구 장비 지원', '학회 참가 지원', '기술교육비 지원'] },\n  '생산·품질': { required: ['품질 관리', '공정 분석', '문제 해결'], preferred: ['Six Sigma', 'CAD', 'ERP', 'ISO 인증'], benefits: ['자격증 지원', '건강검진', '교육비 지원'] },\n  '보안·인프라': { required: ['Linux', '네트워크', '문제 해결'], preferred: ['Docker', 'AWS', 'Kubernetes', '정보보안'], benefits: ['기술교육비 지원', '장비 지원', '자격증 지원'] },\n  '고객지원': { required: ['고객 응대', '문서 작성', '커뮤니케이션'], preferred: ['CRM', 'Excel', '고객 데이터 분석', '외국어'], benefits: ['유연근무', '교육비 지원', '식대 지원'] }\n};\nconst employmentTypes = ['정규직', '계약직', '인턴'];\nconst experienceTypes = ['신입', '경력', '신입·경력'];\n\nconst enriched = input.map((company) => {\n  const employees = numberValue(company.employee_count);\n  const financialScale = Math.log1p(Math.max(Math.abs(numberValue(company.assets)), Math.abs(numberValue(company.revenue))));\n  const scaleRaw = Math.log1p(Math.max(0, employees)) * 0.6 + financialScale * 0.4;\n  return { ...company, employees, scaleRaw, tie: hash(`${seed}:scale:${company.company_id}`) };\n});\nconst byScale = [...enriched].sort((a, b) => b.scaleRaw - a.scaleRaw || b.tie - a.tie);\nconst percentileByCompany = new Map(byScale.map((company, index) => [company.company_id, byScale.length <= 1 ? 0 : index / (byScale.length - 1)]));\nconst selected = [...enriched].sort((a, b) => hash(`${seed}:select:${a.company_id}`) - hash(`${seed}:select:${b.company_id}`)).slice(0, targetCount);\nconst chooseCount = (random, percentile) => {\n  const weights = percentile <= 0.15 ? [[1, 0.05], [2, 0.10], [3, 0.15], [4, 0.25], [5, 0.45]] : percentile <= 0.50 ? [[1, 0.35], [2, 0.35], [3, 0.20], [4, 0.08], [5, 0.02]] : [[1, 0.80], [2, 0.20]];\n  let cursor = random(); for (const [count, weight] of weights) { cursor -= weight; if (cursor <= 0) return count; } return weights[weights.length - 1][0];\n};\nconst jobs = [];\nfor (const company of selected) {\n  const random = rngFor(`company:${company.company_id}`);\n  const percentile = percentileByCompany.get(company.company_id) ?? 1;\n  const count = chooseCount(random, percentile);\n  const selectedCategories = shuffled(categories, random).slice(0, count);\n  const postedAt = new Date(baseDate.getTime() - Math.floor(random() * 15) * 86400000);\n  const closesAt = new Date(baseDate.getTime() + (7 + Math.floor(random() * 24)) * 86400000);\n  const groupKey = `COMPANY-${runKey}-${company.company_id}`;\n  const companyName = safe(company.company_name, '가상기업');\n  const region = safe(company.address, '서울');\n  selectedCategories.forEach((category, index) => {\n    const pool = skillsByCategory[category];\n    const requiredSkills = shuffled(pool.required, random).slice(0, 2 + Math.floor(random() * 2));\n    const preferredSkills = shuffled(pool.preferred.filter((skill) => !requiredSkills.includes(skill)), random).slice(0, 1 + Math.floor(random() * 2));\n    const benefits = shuffled(pool.benefits, random).slice(0, 2);\n    const jobId = `JOB-${runKey}-${company.company_id.slice(0, 8)}-${index + 1}`;\n    const experienceType = experienceTypes[Math.floor(random() * experienceTypes.length)];\n    const employmentType = employmentTypes[Math.floor(random() * employmentTypes.length)];\n    const experienceMin = experienceType === '신입' ? 0 : experienceType === '경력' ? 1 + Math.floor(random() * 5) : 0;\n    const headcount = 1 + Math.floor(random() * (percentile <= 0.15 ? 8 : 4));\n    const body = [\n      '교육용 가상 채용공고입니다. 실제 채용 여부와 무관하며 입사지원 기능을 제공하지 않습니다.',\n      `기업명: ${companyName}`,\n      `직무 분야: ${category}`,\n      `주요 업무: ${category} 관련 업무를 수행하고 내부 협업과 데이터 기반 개선을 담당합니다.`,\n      `필수 기술·역량: ${requiredSkills.join(', ')}`,\n      `우대 기술·역량: ${preferredSkills.join(', ')}`,\n      `자격 요건: ${experienceType} 지원 가능, 기본적인 문제 해결 능력과 협업 역량을 갖춘 분`,\n      `근무 지역: ${region}`,\n      `고용 형태: ${employmentType}`,\n      `모집 인원: ${headcount}명`,\n      `복지·우대사항: ${benefits.join(', ')}`,\n      `기업 업종 코드: ${safe(company.industry_code, '미상')}`,\n      `기업 소개: ${safe(company.business_summary, '기업 기본정보를 바탕으로 생성된 교육용 설명입니다.')}`\n    ].join('\\n');\n    jobs.push({ json: { job: { job_id: jobId, company_id: company.company_id, generation_run_key: runKey, company_posting_group_key: groupKey, company_name: companyName, title: `${companyName} ${category} 채용`, body, job_category: category, required_skills: requiredSkills, preferred_skills: preferredSkills, benefits, industry_code: safe(company.industry_code) || null, region, experience_type: experienceType, experience_min: experienceMin, employment_type: employmentType, headcount, salary_text: '회사 내규에 따름', status: 'open', posted_at: iso(postedAt), closes_at: iso(closesAt), source_updated_at: iso(postedAt), crawled_at: null, content_hash: simpleHash(`${jobId}:${body}`), source_url: `http://localhost:8000/jobs/${jobId}.html`, is_synthetic: true, company_scale_percentile: Number(percentile.toFixed(4)), company_job_count: count } } });\n  });\n}\nif (!jobs.length) throw new Error('생성된 가상 채용공고가 없습니다.');\nreturn jobs;"
+      },
+      "id": "p4-06-v2-generate",
+      "name": "P4-06-04 공고·기술스택·기간 생성",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-160, 0]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "insert into public.search_jobs (\n  job_id, company_id, generation_run_key, company_posting_group_key,\n  company_name, title, body, job_category, required_skills,\n  preferred_skills, benefits, industry_code, region, experience_type,\n  experience_min, employment_type, headcount, salary_text, status,\n  posted_at, closes_at, source_updated_at, crawled_at, content_hash,\n  source_url, is_synthetic\n)\nvalues (\n  $1, $2, $3, $4, $5, $6, $7, $8,\n  array(select jsonb_array_elements_text($9::jsonb)),\n  array(select jsonb_array_elements_text($10::jsonb)),\n  array(select jsonb_array_elements_text($11::jsonb)),\n  $12, $13, $14, $15, $16, $17, $18, $19,\n  $20::timestamptz, $21::timestamptz, $22::timestamptz,\n  $23::timestamptz, $24, $25, $26\n)\non conflict (company_id, generation_run_key, job_category) do update set\n  job_id = excluded.job_id, company_posting_group_key = excluded.company_posting_group_key,\n  company_name = excluded.company_name, title = excluded.title, body = excluded.body,\n  required_skills = excluded.required_skills, preferred_skills = excluded.preferred_skills,\n  benefits = excluded.benefits, industry_code = excluded.industry_code, region = excluded.region,\n  experience_type = excluded.experience_type, experience_min = excluded.experience_min,\n  employment_type = excluded.employment_type, headcount = excluded.headcount,\n  salary_text = excluded.salary_text, status = excluded.status, posted_at = excluded.posted_at,\n  closes_at = excluded.closes_at, source_updated_at = excluded.source_updated_at,\n  crawled_at = excluded.crawled_at, content_hash = excluded.content_hash,\n  source_url = excluded.source_url, is_synthetic = excluded.is_synthetic, updated_at = now()\nreturning job_id, company_id, company_name, job_category, required_skills, preferred_skills, benefits, posted_at, closes_at;",
+        "options": {
+          "queryReplacement": "={{ [ $json.job.job_id, $json.job.company_id, $json.job.generation_run_key, $json.job.company_posting_group_key, $json.job.company_name, $json.job.title, $json.job.body, $json.job.job_category, JSON.stringify($json.job.required_skills), JSON.stringify($json.job.preferred_skills), JSON.stringify($json.job.benefits), $json.job.industry_code, $json.job.region, $json.job.experience_type, $json.job.experience_min, $json.job.employment_type, $json.job.headcount, $json.job.salary_text, $json.job.status, $json.job.posted_at, $json.job.closes_at, $json.job.source_updated_at, $json.job.crawled_at, $json.job.content_hash, $json.job.source_url, $json.job.is_synthetic ] }}"
+        }
+      },
+      "id": "p4-06-v2-save",
+      "name": "P4-06-05 search_jobs Upsert",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [120, 0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows = $input.all().map((item) => item.json ?? {});\nconst companies = new Set(rows.map((row) => row.company_id).filter(Boolean));\nreturn [{ json: { ok: true, workflow_id: 'P4-06', data: { saved_job_count: rows.length, selected_company_count: companies.size, generation_run_key: 'initial-2026-12-07', period_policy: 'same posted_at and closes_at per company', recommendation_fields: ['required_skills', 'preferred_skills', 'benefits'], synthetic: true }, warnings: [], evidence: [{ title: '교육용 가상 채용공고', source: 'P4-06 deterministic generator' }], error: null, metrics: { input_count: rows.length, output_count: rows.length, selected_company_count: companies.size, duration_ms: null } } }];"
+      },
+      "id": "p4-06-v2-result",
+      "name": "P4-06-06 생성 결과 요약",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [380, 0]
+    }
+  ],
+  "connections": {
+    "P4-06-01 Manual Trigger": { "main": [[{ "node": "P4-06-02 생성 기준 설정", "type": "main", "index": 0 }]] },
+    "P4-06-02 생성 기준 설정": { "main": [[{ "node": "P4-06-03 기업 후보 조회", "type": "main", "index": 0 }]] },
+    "P4-06-03 기업 후보 조회": { "main": [[{ "node": "P4-06-04 공고·기술스택·기간 생성", "type": "main", "index": 0 }]] },
+    "P4-06-04 공고·기술스택·기간 생성": { "main": [[{ "node": "P4-06-05 search_jobs Upsert", "type": "main", "index": 0 }]] },
+    "P4-06-05 search_jobs Upsert": { "main": [[{ "node": "P4-06-06 생성 결과 요약", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1", "timezone": "Asia/Seoul" },
+  "versionId": "p4-06-recommendation-v2",
+  "meta": { "templateCredsSetupCompleted": false },
+  "pinData": {},
+  "tags": []
+}

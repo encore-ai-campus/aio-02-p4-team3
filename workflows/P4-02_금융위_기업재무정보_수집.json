@@ -1,0 +1,113 @@
+{
+  "name": "P4-02 금융위 기업재무정보 수집",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "p4-02-manual",
+      "name": "P4-02-01 Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [-900, 0]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select company_id, crno, company_name\nfrom public.companies\nwhere crno is not null\n  and crno <> ''\n  and crno !~ '^0+$'\norder by company_name nulls last;"
+      },
+      "id": "p4-02-targets",
+      "name": "P4-02-02 재무 수집 대상 기업 조회",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [-680, 0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const years = ['2025', '2026'];\nconst companies = $input.all();\nconst requests = [];\nfor (const item of companies) {\n  const company = item.json ?? {};\n  if (!company.crno) continue;\n  for (const bizYear of years) {\n    requests.push({ json: { company_id: company.company_id, crno: company.crno, company_name: company.company_name, bizYear, pageNo: '1', numOfRows: '100', resultType: 'json' } });\n  }\n}\nif (!requests.length) throw new Error('재무정보를 조회할 유효한 법인등록번호가 없습니다.');\nreturn requests;"
+      },
+      "id": "p4-02-requests",
+      "name": "P4-02-03 기업별 연도 요청 생성",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-440, 0]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://apis.data.go.kr/1160100/service/GetFinaStatInfoService_V2/getSummFinaStat_V2",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "serviceKey", "value": "REPLACE_WITH_DATA_PORTAL_SERVICE_KEY" },
+            { "name": "pageNo", "value": "={{ $json.pageNo }}" },
+            { "name": "numOfRows", "value": "={{ $json.numOfRows }}" },
+            { "name": "resultType", "value": "={{ $json.resultType }}" },
+            { "name": "crno", "value": "={{ $json.crno }}" },
+            { "name": "bizYear", "value": "={{ $json.bizYear }}" }
+          ]
+        },
+        "options": {
+          "batching": { "batch": { "batchSize": 1, "batchInterval": 1000 } },
+          "response": { "response": { "responseFormat": "json", "neverError": true } },
+          "timeout": 120000
+        }
+      },
+      "id": "p4-02-http",
+      "name": "P4-02-04 금융위 요약재무제표 API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-180, 0],
+      "settings": { "retryOnFail": true, "maxTries": 3, "waitBetweenTries": 15000 }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const inputs = $input.all();\nconst requests = $('P4-02-03 기업별 연도 요청 생성').all();\nconst output = [];\nconst warnings = [];\nconst text = (value) => { if (value === undefined || value === null) return null; const result = String(value).trim(); return result === '' ? null : result; };\nconst numberValue = (value) => { const result = Number(String(value ?? '').replace(/,/g, '')); return Number.isFinite(result) ? result : null; };\nfor (let index = 0; index < inputs.length; index += 1) {\n  const root = inputs[index].json ?? {};\n  const request = requests[index]?.json ?? {};\n  const response = root.response ?? root;\n  let body = response.body ?? root.body ?? {};\n  if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }\n  const header = response.header ?? body.header ?? root.header ?? {};\n  const resultCode = text(header.resultCode) ?? 'UNKNOWN';\n  const resultMessage = text(header.resultMsg) ?? '';\n  if (resultCode !== '00') { warnings.push(request.crno + '/' + request.bizYear + ': ' + resultCode + ' ' + resultMessage); continue; }\n  const rawItems = body?.items?.item ?? body?.items ?? [];\n  const rows = Array.isArray(rawItems) ? rawItems : rawItems ? [rawItems] : [];\n  if (!rows.length) { warnings.push(request.crno + '/' + request.bizYear + ': 재무정보 없음'); continue; }\n  for (const row of rows) {\n    const fiscalYear = Number(text(row.bizYear) ?? request.bizYear);\n    const statementType = text(row.fnclDcd) ?? text(row.fnclDcdNm) ?? 'unknown';\n    output.push({ json: { financial: { company_id: request.company_id, crno: text(row.crno) ?? request.crno, fiscal_year: Number.isFinite(fiscalYear) ? fiscalYear : null, statement_type: statementType, revenue: numberValue(row.enpSaleAmt), operating_profit: numberValue(row.enpBzopPft), assets: numberValue(row.enpTastAmt), liabilities: numberValue(row.enpTdbtAmt), capital: numberValue(row.enpCptlAmt), net_income: numberValue(row.enpCrtmNpf), currency: text(row.curCd), unit: text(row.unit) ?? '원', source_url: 'https://apis.data.go.kr/1160100/service/GetFinaStatInfoService_V2/getSummFinaStat_V2', raw_payload: row, collected_at: new Date().toISOString() } } });\n  }\n}\nif (!output.length) throw new Error('재무정보 결과가 없습니다. ' + warnings.join(' | '));\nfor (const item of output) item.json.collection_warnings = warnings;\nreturn output;"
+      },
+      "id": "p4-02-normalize",
+      "name": "P4-02-05 재무 필드 정규화",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [80, 0]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "insert into public.company_financials (\n  company_id, crno, fiscal_year, statement_type, revenue,\n  operating_profit, assets, liabilities, capital, net_income,\n  currency, unit, source_url, raw_payload, collected_at\n)\nvalues (\n  $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,\n  $11, $12, $13, $14::jsonb, $15::timestamptz\n)\non conflict (company_id, fiscal_year, statement_type) do update set\n  crno = excluded.crno, revenue = excluded.revenue,\n  operating_profit = excluded.operating_profit, assets = excluded.assets,\n  liabilities = excluded.liabilities, capital = excluded.capital,\n  net_income = excluded.net_income, currency = excluded.currency,\n  unit = excluded.unit, source_url = excluded.source_url,\n  raw_payload = excluded.raw_payload, collected_at = excluded.collected_at\nreturning financial_id, company_id, crno, fiscal_year, statement_type, collected_at;",
+        "options": {
+          "queryReplacement": "={{ [ $json.financial.company_id, $json.financial.crno, $json.financial.fiscal_year, $json.financial.statement_type, $json.financial.revenue, $json.financial.operating_profit, $json.financial.assets, $json.financial.liabilities, $json.financial.capital, $json.financial.net_income, $json.financial.currency, $json.financial.unit, $json.financial.source_url, $json.financial.raw_payload, $json.financial.collected_at ] }}"
+        }
+      },
+      "id": "p4-02-upsert",
+      "name": "P4-02-06 company_financials Upsert",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [340, 0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const rows = $input.all().map((item) => item.json ?? {}); return [{ json: { ok: true, workflow_id: 'P4-02', data: { saved_count: rows.length, source: 'fsc_financial_summary', mode: 'latest_by_company_year_statement' }, warnings: [], evidence: [{ title: '금융위원회 기업 재무정보', url: 'https://www.data.go.kr/data/15043459/openapi.do' }], error: null, metrics: { duration_ms: null } } }];"
+      },
+      "id": "p4-02-result",
+      "name": "P4-02-07 실행 결과 요약",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [600, 0]
+    }
+  ],
+  "connections": {
+    "P4-02-01 Manual Trigger": { "main": [[{ "node": "P4-02-02 재무 수집 대상 기업 조회", "type": "main", "index": 0 }]] },
+    "P4-02-02 재무 수집 대상 기업 조회": { "main": [[{ "node": "P4-02-03 기업별 연도 요청 생성", "type": "main", "index": 0 }]] },
+    "P4-02-03 기업별 연도 요청 생성": { "main": [[{ "node": "P4-02-04 금융위 요약재무제표 API", "type": "main", "index": 0 }]] },
+    "P4-02-04 금융위 요약재무제표 API": { "main": [[{ "node": "P4-02-05 재무 필드 정규화", "type": "main", "index": 0 }]] },
+    "P4-02-05 재무 필드 정규화": { "main": [[{ "node": "P4-02-06 company_financials Upsert", "type": "main", "index": 0 }]] },
+    "P4-02-06 company_financials Upsert": { "main": [[{ "node": "P4-02-07 실행 결과 요약", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1", "timezone": "Asia/Seoul" },
+  "versionId": "p4-02-financial-v1",
+  "meta": { "templateCredsSetupCompleted": false },
+  "pinData": {},
+  "tags": []
+}
