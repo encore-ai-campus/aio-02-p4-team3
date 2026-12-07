@@ -14,10 +14,7 @@
       "name": "채팅 입력 받기",
       "type": "@n8n/n8n-nodes-langchain.chatTrigger",
       "typeVersion": 1.3,
-      "position": [
-        -1040,
-        0
-      ]
+      "position": [-1040, 0]
     },
     {
       "parameters": {
@@ -27,10 +24,7 @@
       "name": "입력 정규화",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        -800,
-        0
-      ]
+      "position": [-800, 0]
     },
     {
       "parameters": {
@@ -44,10 +38,7 @@
       "name": "BE1 핵심 에이전트 (의도 분류·도구 선택)",
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 3.1,
-      "position": [
-        -280,
-        0
-      ]
+      "position": [-280, 0]
     },
     {
       "parameters": {
@@ -58,10 +49,7 @@
       "name": "채팅 모델 (Credential 설정 필요)",
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.3,
-      "position": [
-        -520,
-        220
-      ]
+      "position": [-520, 220]
     },
     {
       "parameters": {
@@ -72,10 +60,7 @@
       "name": "대화 기억 (Simple Memory)",
       "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
       "typeVersion": 1.3,
-      "position": [
-        -280,
-        260
-      ]
+      "position": [-280, 260]
     },
     {
       "parameters": {
@@ -97,10 +82,7 @@
       "name": "웹 검색 도구 (Tavily 연결 자리)",
       "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
       "typeVersion": 2.1,
-      "position": [
-        0,
-        300
-      ]
+      "position": [0, 300]
     },
     {
       "parameters": {
@@ -122,10 +104,7 @@
       "name": "기업 분석 도구 (BE2 연결 자리)",
       "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
       "typeVersion": 2.1,
-      "position": [
-        220,
-        300
-      ]
+      "position": [220, 300]
     },
     {
       "parameters": {
@@ -147,10 +126,7 @@
       "name": "채용공고 검색 도구 (BE3 연결 자리)",
       "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
       "typeVersion": 2.1,
-      "position": [
-        440,
-        300
-      ]
+      "position": [440, 300]
     },
     {
       "parameters": {
@@ -160,10 +136,7 @@
       "name": "결과 통합 및 공통 응답 만들기",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        260,
-        0
-      ]
+      "position": [260, 0]
     },
     {
       "parameters": {
@@ -175,10 +148,7 @@
       "name": "채팅으로 최종 응답 보내기",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.4,
-      "position": [
-        560,
-        0
-      ]
+      "position": [560, 0]
     },
     {
       "parameters": {
@@ -191,10 +161,7 @@
       "name": "읽기 전에 확인하세요",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [
-        -1040,
-        -300
-      ]
+      "position": [-1040, -300]
     },
     {
       "parameters": {
@@ -207,10 +174,7 @@
       "name": "도구 연결 규칙",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [
-        0,
-        500
-      ]
+      "position": [0, 500]
     },
     {
       "parameters": {
@@ -223,10 +187,7 @@
       "name": "① 전체 흐름 설명",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [
-        -1040,
-        -540
-      ]
+      "position": [-1040, -540]
     },
     {
       "parameters": {
@@ -239,10 +200,7 @@
       "name": "② 공통 입력 설명",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [
-        -820,
-        -300
-      ]
+      "position": [-820, -300]
     },
     {
       "parameters": {
@@ -255,10 +213,7 @@
       "name": "③ AI Agent 설명",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [
-        -300,
-        -380
-      ]
+      "position": [-300, -380]
     },
     {
       "parameters": {
@@ -271,10 +226,7 @@
       "name": "④ 연결 설정 안내",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [
-        520,
-        220
-      ]
+      "position": [520, 220]
     }
   ],
   "connections": {
