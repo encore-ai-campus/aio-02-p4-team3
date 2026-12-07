@@ -2,27 +2,29 @@
   "name": "BE3 채용공고 RAG Sub-workflow (뼈대)",
   "nodes": [
     {
-      "parameters": {},
-      "id": "4a74e5c0-c142-4745-9c67-bc24af6eb78d",
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "02a07733-e34a-4fcf-a644-5b588c2313f1",
       "name": "Sub-workflow 입력 받기",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.1,
       "position": [
-        3600,
-        1952
+        16976,
+        6784
       ]
     },
     {
       "parameters": {
-        "jsCode": "const input = $input.first()?.json ?? {};\nconst payload = input.payload ?? input;\nconst query = String(payload.query ?? '');\nconst hasJobSource =\n  (Array.isArray(payload.jobs) && payload.jobs.length > 0) ||\n  (payload.job && typeof payload.job === 'object') ||\n  (typeof payload.html === 'string' && payload.html.trim().length > 0) ||\n  Boolean(payload.url);\nconst operation = payload.operation ?? (\n  hasJobSource ? 'ingest' :\n  (/(생성|만들)/.test(query) ? 'generate' : (/(수집|크롤|적재|임베딩|청킹)/.test(query) ? 'ingest' : 'search'))\n);\nconst supported = ['search', 'generate', 'ingest'].includes(operation);\nconst options = {\n  dry_run: true,\n  top_k: 5,\n  chunk_size_chars: 500,\n  chunk_overlap_chars: 80,\n  ...(input.options ?? {})\n};\nconst now = Date.now();\n\nreturn [{\n  json: {\n    ...input,\n    trace_id: input.trace_id ?? 'trace-' + now,\n    request_id: input.request_id ?? 'request-' + now,\n    source: input.source ?? 'manual',\n    requested_at: input.requested_at ?? new Date().toISOString(),\n    payload: { ...payload, operation, filters: payload.filters ?? {} },\n    options,\n    workflow_id: 'BE3-AGENT',\n    operation,\n    started_at_ms: now,\n    ...(supported ? {} : {\n      ok: false,\n      module_status: 'ERROR',\n      data: null,\n      warnings: [],\n      error: {\n        code: 'VALIDATION_ERROR',\n        message: 'operation은 search, generate, ingest 중 하나여야 합니다.',\n        retryable: false\n      }\n    })\n  }\n}];"
+        "jsCode": "const input = $input.first()?.json ?? {};\nconst payload = input.payload ?? input;\nconst query = String(payload.query ?? '');\nconst hasJobSource =\n  (Array.isArray(payload.jobs) && payload.jobs.length > 0) ||\n  (payload.job && typeof payload.job === 'object') ||\n  (typeof payload.html === 'string' && payload.html.trim().length > 0) ||\n  Boolean(payload.url);\nconst operation = payload.operation ?? (\n  hasJobSource ? 'ingest' :\n  (/(생성|만들)/.test(query) ? 'generate' : (/(수집|크롤|적재|임베딩|청킹)/.test(query) ? 'ingest' : 'search'))\n);\nconst supported = ['search', 'ingest'].includes(operation);\nconst options = {\n  dry_run: true,\n  top_k: 5,\n  chunk_size_chars: 500,\n  chunk_overlap_chars: 80,\n  ...(input.options ?? {})\n};\nconst now = Date.now();\n\nreturn [{\n  json: {\n    ...input,\n    trace_id: input.trace_id ?? 'trace-' + now,\n    request_id: input.request_id ?? 'request-' + now,\n    source: input.source ?? 'manual',\n    requested_at: input.requested_at ?? new Date().toISOString(),\n    payload: { ...payload, operation, filters: payload.filters ?? {} },\n    options,\n    workflow_id: 'BE3-AGENT',\n    operation,\n    started_at_ms: now,\n    ...(supported ? {} : {\n      ok: false,\n      module_status: 'ERROR',\n      data: null,\n      warnings: [],\n      error: {\n        code: operation === 'generate' ? 'MODULE_UNAVAILABLE' : 'VALIDATION_ERROR',\n        message: operation === 'generate' ? '채용공고 생성은 BE2 책임이라 BE3에서 처리하지 않습니다.' : 'operation은 search 또는 ingest 중 하나여야 합니다.',\n        retryable: false\n      }\n    })\n  }\n}];"
       },
-      "id": "b6488dca-e394-4b2d-82d8-6a4c6bdedc89",
+      "id": "ddf6e812-96ce-4baa-ba08-77375c17178b",
       "name": "입력 정규화 및 작업 유형 확인",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3840,
-        1952
+        17216,
+        6784
       ]
     },
     {
@@ -49,26 +51,26 @@
         },
         "options": {}
       },
-      "id": "38709833-6b5c-4c47-b05a-2df385c9f2a7",
+      "id": "67ba6d64-9011-4a22-9f5f-64d6af8aa8eb",
       "name": "채용공고 검색 요청인가?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        4080,
-        1952
+        17456,
+        6784
       ]
     },
     {
       "parameters": {
-        "jsCode": "const input = $input.first()?.json ?? {};\nreturn [{ json: { ...input, module_status: 'PLACEHOLDER', data: { jobs: [], message: 'Metadata 필터와 Vector Search 로직을 이 위치에 구현합니다.' } } }];"
+        "jsCode": "const input = $input.first()?.json ?? {};\nconst payload = input.payload ?? input;\nconst query = String(payload.query ?? payload.search_query ?? payload.q ?? '').trim();\nconst filters = { ...(payload.filters ?? {}) };\nconst firstDefined = (...values) => values.find(value => value !== undefined && value !== null && String(value).trim() !== '');\n\nfilters.role = firstDefined(filters.role, filters.job_category);\nif (!filters.role) {\n  const roleHints = [\n    [/데이터|머신러닝|딥러닝|\bai\b/i, '데이터·AI'],\n    [/백엔드|서버|backend|프론트엔드|frontend|소프트웨어|개발자/i, '소프트웨어·개발'],\n    [/기획|\bpm\b/i, '기획·PM'], [/영업|마케팅/i, '영업·마케팅'],\n    [/재무|회계/i, '재무·회계'], [/인사|총무/i, '인사·총무'],\n    [/연구개발|\br&d\b/i, '연구개발'], [/생산|품질/i, '생산·품질'],\n    [/보안|인프라|devops/i, '보안·인프라'], [/고객지원|고객상담/i, '고객지원']\n  ];\n  filters.role = roleHints.find(([pattern]) => pattern.test(query))?.[1] ?? null;\n}\nfilters.experience_level = firstDefined(filters.experience_level, filters.experience_type,\n  /신입/.test(query) ? '신입' : /경력/.test(query) ? '경력' : null);\nfilters.region = firstDefined(filters.region,\n  query.match(/서울|경기|인천|부산|대구|대전|광주|울산|세종|강원|충북|충남|전북|전남|경북|경남|제주/)?.[0]);\nfilters.employment_type = firstDefined(filters.employment_type,\n  query.match(/정규직|계약직|인턴|프리랜서|파견직/)?.[0]);\nfilters.status = payload.include_closed === true ? null : firstDefined(filters.status, 'open');\nconst requestedTopK = Number(input.options?.top_k ?? payload.top_k ?? 5);\nconst topK = Number.isFinite(requestedTopK) ? Math.min(20, Math.max(1, Math.floor(requestedTopK))) : 5;\nconst queryText = query || [filters.role, filters.experience_level, filters.region, filters.employment_type].filter(Boolean).join(' ') || '채용공고';\nreturn [{ json: { ...input, search_query: queryText.slice(0, 6000), search_filters: filters, search_top_k: topK, search_company_id: payload.company_id ?? filters.company_id ?? null, search_started_at_ms: Date.now() } }];"
       },
-      "id": "51b341d8-6a66-44a3-a688-6063036b40b5",
+      "id": "dd1d3c5e-eaa5-4444-b3be-542f59c3133e",
       "name": "채용공고 검색 로직 자리",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        4352,
-        1760
+        17728,
+        6592
       ]
     },
     {
@@ -95,52 +97,52 @@
         },
         "options": {}
       },
-      "id": "bacd2434-9594-4f1e-acd4-c22528b9f89a",
+      "id": "8e126464-fcbe-4f6d-9df8-86b2492568a2",
       "name": "수집·적재 요청인가?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        4608,
-        2160
+        17728,
+        7248
       ]
     },
     {
       "parameters": {
         "jsCode": "const input = $input.first()?.json ?? {};\nconst payload = input.payload ?? {};\n\nfunction decodeEntities(value) {\n  return String(value ?? '')\n    .replace(/&nbsp;/gi, ' ')\n    .replace(/&amp;/gi, '&')\n    .replace(/&lt;/gi, '<')\n    .replace(/&gt;/gi, '>')\n    .replace(/&quot;/gi, '\"')\n    .replace(/&#39;/gi, \"'\");\n}\n\nfunction htmlToText(value) {\n  return decodeEntities(String(value ?? '')\n    .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, ' ')\n    .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, ' ')\n    .replace(/<br\\s*\\/?\\s*>/gi, '\\n')\n    .replace(/<\\/(p|li|div|h[1-6]|dt|dd|section|article|tr|td|th)\\s*>/gi, '\\n')\n    .replace(/<[^>]*>/g, ' '))\n    .replace(/\\r/g, '\\n')\n    .replace(/[ \\t]+/g, ' ')\n    .replace(/[ \\t]*\\n[ \\t]*/g, '\\n')\n    .replace(/\\n{3,}/g, '\\n\\n')\n    .trim();\n}\n\nfunction compact(value) {\n  return String(value ?? '').replace(/\\s+/g, ' ').trim();\n}\n\nfunction hashText(value) {\n  let hash = 0x811c9dc5;\n  const text = String(value ?? '');\n  for (let i = 0; i < text.length; i += 1) {\n    hash ^= text.charCodeAt(i);\n    hash = Math.imul(hash, 0x01000193) >>> 0;\n  }\n  return 'fnv1a32-dev:' + hash.toString(16).padStart(8, '0');\n}\n\nfunction parseMeta(html) {\n  const result = {};\n  const fieldByLabel = {\n    '회사': 'company_name',\n    '기업명': 'company_name',\n    '직무': 'role',\n    '경력': 'experience_level',\n    '지역': 'region',\n    '고용형태': 'employment_type',\n    '모집상태': 'status',\n    '상태': 'status',\n    '게시일': 'posted_at',\n    '마감일': 'deadline'\n  };\n  const pairPattern = /<dt\\b[^>]*>([\\s\\S]*?)<\\/dt>\\s*<dd\\b[^>]*>([\\s\\S]*?)<\\/dd>/gi;\n  let pair;\n  while ((pair = pairPattern.exec(String(html ?? ''))) !== null) {\n    const field = fieldByLabel[compact(htmlToText(pair[1]))];\n    if (field) result[field] = compact(htmlToText(pair[2]));\n  }\n  const idMatch = String(html ?? '').match(/data-job-id=['\"]([^'\"]+)['\"]/i);\n  if (idMatch) result.job_id = idMatch[1];\n  const titleMatch = String(html ?? '').match(/<h1\\b[^>]*>([\\s\\S]*?)<\\/h1>/i);\n  if (titleMatch) result.title = compact(htmlToText(titleMatch[1]));\n  const urlMatch = String(html ?? '').match(/<a\\b[^>]*href=['\"]([^'\"]+)['\"]/i);\n  if (urlMatch) result.source_url = urlMatch[1];\n  return result;\n}\n\nfunction extractSections(html, fallbackContent) {\n  const sections = [];\n  const pattern = /<section\\b[^>]*>([\\s\\S]*?)<\\/section>/gi;\n  let match;\n  while ((match = pattern.exec(String(html ?? ''))) !== null) {\n    const sectionHtml = match[1];\n    const heading = sectionHtml.match(/<h[2-3]\\b[^>]*>([\\s\\S]*?)<\\/h[2-3]>/i);\n    const title = compact(heading ? htmlToText(heading[1]) : '공고 내용');\n    const body = sectionHtml.replace(/<h[2-3]\\b[^>]*>[\\s\\S]*?<\\/h[2-3]>/i, ' ');\n    const text = htmlToText(body);\n    if (text) sections.push({ title: title || '공고 내용', text });\n  }\n  if (sections.length) return sections;\n  const fallback = compact(fallbackContent) || htmlToText(html);\n  return fallback ? [{ title: '공고 내용', text: fallback }] : [];\n}\n\nfunction failure(code, message) {\n  return [{\n    json: {\n      ...input,\n      ok: false,\n      module_status: 'ERROR',\n      ingest_stage: 'normalization_failed',\n      normalized_jobs: [],\n      data: null,\n      warnings: [],\n      error: { code, message, retryable: false }\n    }\n  }];\n}\n\nlet rawJobs = [];\nif (Array.isArray(payload.jobs)) {\n  rawJobs = payload.jobs;\n} else if (payload.job && typeof payload.job === 'object') {\n  rawJobs = [payload.job];\n} else if (typeof payload.html === 'string' && payload.html.trim()) {\n  rawJobs = [{ ...payload, html: payload.html }];\n} else if (payload.url) {\n  return failure('MODULE_UNAVAILABLE', 'URL 직접 수집 노드는 아직 연결되지 않았습니다. payload.jobs, payload.job 또는 payload.html을 전달해 주세요.');\n}\n\nif (rawJobs.length === 0) {\n  return failure('VALIDATION_ERROR', '수집할 공고가 없습니다. payload.jobs 배열, payload.job 객체 또는 payload.html을 전달해 주세요.');\n}\n\nconst normalizedJobs = [];\nconst validationErrors = [];\n\nfor (let index = 0; index < rawJobs.length; index += 1) {\n  const job = rawJobs[index] ?? {};\n  const html = String(job.html ?? (rawJobs.length === 1 ? payload.html ?? '' : ''));\n  const meta = parseMeta(html);\n  const title = compact(job.title ?? meta.title);\n  const companyName = compact(job.company_name ?? meta.company_name);\n  const role = compact(job.role ?? meta.role);\n  const experienceLevel = compact(job.experience_level ?? meta.experience_level);\n  const region = compact(job.region ?? meta.region);\n  const employmentType = compact(job.employment_type ?? meta.employment_type);\n  const status = compact(job.status ?? meta.status).toUpperCase();\n  const sourceUrl = compact(job.source_url ?? meta.source_url);\n  const jobId = compact(job.job_id ?? meta.job_id);\n  const markerText = html + ' ' + String(job.content ?? '') + ' ' + title;\n  const isMock = typeof job.is_mock === 'boolean'\n    ? job.is_mock\n    : /교육용\\s*가상\\s*(데이터|공고)/.test(markerText);\n  const content = html ? htmlToText(html) : htmlToText(job.content ?? '');\n  const sections = extractSections(html, job.content ?? content);\n  const missing = [];\n\n  if (!jobId) missing.push('job_id');\n  if (!companyName) missing.push('company_name');\n  if (!title) missing.push('title');\n  if (!role) missing.push('role');\n  if (!experienceLevel) missing.push('experience_level');\n  if (!region) missing.push('region');\n  if (!employmentType) missing.push('employment_type');\n  if (!status) missing.push('status');\n  if (!sourceUrl) missing.push('source_url');\n  if (isMock !== true) missing.push('is_mock=true');\n  if (!content) missing.push('본문');\n\n  if (missing.length) {\n    validationErrors.push('공고 ' + (jobId || '#' + (index + 1)) + ' 필수값 누락: ' + missing.join(', '));\n    continue;\n  }\n\n  normalizedJobs.push({\n    job_id: jobId,\n    company_id: job.company_id ?? null,\n    company_name: companyName,\n    title,\n    role,\n    experience_level: experienceLevel,\n    region,\n    employment_type: employmentType,\n    status,\n    posted_at: job.posted_at ?? meta.posted_at ?? null,\n    deadline: job.deadline ?? meta.deadline ?? null,\n    source_url: sourceUrl,\n    is_mock: true,\n    content,\n    content_hash: hashText(content),\n    sections\n  });\n}\n\nif (validationErrors.length) {\n  return failure('VALIDATION_ERROR', validationErrors.join(' | '));\n}\n\nconst safePayload = { ...payload };\nfor (const key of ['jobs', 'job', 'html', 'url', 'search_scenarios', 'ingest_scenarios', 'fixture_name', 'fixture_version', 'status', 'purpose', 'schema_note', 'hash_note']) {\n  delete safePayload[key];\n}\n\nreturn [{\n  json: {\n    ...input,\n    payload: safePayload,\n    ok: true,\n    module_status: 'NORMALIZED',\n    ingest_stage: 'normalized',\n    normalized_jobs: normalizedJobs,\n    data: {\n      jobs_normalized: normalizedJobs.length,\n      jobs: normalizedJobs.map(job => ({\n        job_id: job.job_id,\n        title: job.title,\n        company_name: job.company_name,\n        status: job.status,\n        content_hash: job.content_hash\n      }))\n    },\n    warnings: [],\n    error: null\n  }\n}];"
       },
-      "id": "cdfd53ec-2115-4e6c-ac2b-24487b50e08c",
+      "id": "4e4bd83a-4b24-41eb-95d0-608c38a159ea",
       "name": "HTML 수집·정규화 로직 자리",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        4864,
-        2112
+        17968,
+        6896
       ]
     },
     {
       "parameters": {
         "jsCode": "const input = $input.first()?.json ?? {};\nif (input.ok === false) return [{ json: input }];\n\nconst jobs = Array.isArray(input.normalized_jobs) ? input.normalized_jobs : [];\nconst options = input.options ?? {};\nconst chunkSize = Math.floor(Number(options.chunk_size_chars ?? 500));\nconst overlap = Math.floor(Number(options.chunk_overlap_chars ?? 80));\n\nfunction failure(message) {\n  return [{\n    json: {\n      ...input,\n      ok: false,\n      module_status: 'ERROR',\n      ingest_stage: 'chunking_failed',\n      data: null,\n      warnings: [],\n      error: { code: 'VALIDATION_ERROR', message, retryable: false }\n    }\n  }];\n}\n\nif (!jobs.length) return failure('정규화된 공고가 없습니다. 먼저 payload.jobs 또는 payload.html 입력을 확인해 주세요.');\nif (!Number.isFinite(chunkSize) || chunkSize < 100) return failure('options.chunk_size_chars는 100 이상의 정수여야 합니다.');\nif (!Number.isFinite(overlap) || overlap < 0 || overlap >= chunkSize) return failure('options.chunk_overlap_chars는 0 이상이며 chunk_size_chars보다 작아야 합니다.');\n\nfunction hashText(value) {\n  let hash = 0x811c9dc5;\n  const text = String(value ?? '');\n  for (let i = 0; i < text.length; i += 1) {\n    hash ^= text.charCodeAt(i);\n    hash = Math.imul(hash, 0x01000193) >>> 0;\n  }\n  return 'fnv1a32-dev:' + hash.toString(16).padStart(8, '0');\n}\n\nfunction splitText(value, size, overlapSize) {\n  const chars = Array.from(String(value ?? '').trim());\n  const pieces = [];\n  let start = 0;\n  while (start < chars.length) {\n    const end = Math.min(start + size, chars.length);\n    const text = chars.slice(start, end).join('').trim();\n    if (text) pieces.push(text);\n    if (end >= chars.length) break;\n    start = Math.max(start + 1, end - overlapSize);\n  }\n  return pieces;\n}\n\nconst chunks = [];\nfor (const job of jobs) {\n  let jobChunkIndex = 0;\n  const sections = Array.isArray(job.sections) && job.sections.length\n    ? job.sections\n    : [{ title: '공고 내용', text: job.content ?? '' }];\n\n  for (const section of sections) {\n    const enrichedText = [\n      job.title,\n      '회사: ' + job.company_name,\n      '직무: ' + job.role + ' / 경력: ' + job.experience_level + ' / 지역: ' + job.region,\n      '섹션: ' + section.title,\n      section.text\n    ].filter(Boolean).join('\\n');\n\n    for (const piece of splitText(enrichedText, chunkSize, overlap)) {\n      jobChunkIndex += 1;\n      chunks.push({\n        chunk_id: job.job_id + '-C' + String(jobChunkIndex).padStart(3, '0'),\n        job_id: job.job_id,\n        chunk_index: jobChunkIndex,\n        section: section.title,\n        content: piece,\n        content_hash: job.content_hash,\n        chunk_hash: hashText(piece),\n        embedding: null,\n        embedding_status: 'PENDING_MODEL',\n        metadata: {\n          company_id: job.company_id,\n          company_name: job.company_name,\n          title: job.title,\n          role: job.role,\n          experience_level: job.experience_level,\n          region: job.region,\n          employment_type: job.employment_type,\n          status: job.status,\n          posted_at: job.posted_at,\n          deadline: job.deadline,\n          source_url: job.source_url,\n          is_mock: job.is_mock\n        }\n      });\n    }\n  }\n}\n\nif (!chunks.length) return failure('청크를 만들 본문이 없습니다.');\n\nreturn [{\n  json: {\n    ...input,\n    ok: true,\n    module_status: 'CHUNKED',\n    ingest_stage: 'chunked',\n    data: {\n      jobs_processed: jobs.length,\n      chunks_count: chunks.length,\n      chunking: {\n        strategy: 'HTML section first, then fixed character windows',\n        chunk_size_chars: chunkSize,\n        chunk_overlap_chars: overlap,\n        unit: 'Unicode code points',\n        status: 'DEV_ONLY'\n      },\n      content_hash_algorithm: 'FNV-1a 32-bit (development only)',\n      embedding_status: 'PENDING_MODEL',\n      storage_status: 'PENDING_BE2_DB_CONTRACT',\n      jobs: jobs.map(job => ({\n        job_id: job.job_id,\n        title: job.title,\n        status: job.status,\n        content_hash: job.content_hash\n      })),\n      chunks\n    },\n    warnings: [\n      '현재 청킹은 개발용 문자 단위입니다. 임베딩 모델 확정 후 토큰 기준으로 조정해야 합니다.',\n      'content_hash는 개발용 FNV-1a 32-bit입니다. 실제 적재 전 더 충돌에 강한 해시 방식으로 교체하세요.',\n      '임베딩 모델·차원이 미확정이라 벡터는 생성하지 않았습니다.',\n      'Supabase 적재는 BE2가 DB 계약을 확정한 뒤 연결합니다.'\n    ],\n    error: null\n  }\n}];"
       },
-      "id": "2c18878f-f8c7-43b3-aab0-6251900ae928",
+      "id": "8763e2ab-5184-469f-943b-d92dff2f0282",
       "name": "청킹·임베딩·벡터 적재 로직 자리",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        5120,
-        2112
+        18192,
+        6896
       ]
     },
     {
       "parameters": {
         "jsCode": "const input = $('입력 정규화 및 작업 유형 확인').first()?.json ?? {};\nconst result = $input.first()?.json ?? {};\nconst isPlaceholder = result.module_status === 'PLACEHOLDER';\nconst ok = typeof result.ok === 'boolean' ? result.ok : !isPlaceholder;\nconst warnings = Array.isArray(result.warnings) ? [...result.warnings] : [];\n\nif (isPlaceholder) warnings.push('이 작업 분기는 아직 실제 로직이 연결되지 않았습니다.');\n\nconst fallbackError = {\n  code: isPlaceholder ? 'MODULE_UNAVAILABLE' : 'VALIDATION_ERROR',\n  message: isPlaceholder ? '요청한 BE3 작업 분기는 아직 연결되지 않았습니다.' : 'BE3 작업을 처리하지 못했습니다.',\n  retryable: false\n};\nconst error = ok ? null : (result.error ?? fallbackError);\nconst startedAt = Number(input.started_at_ms);\nconst durationMs = Number.isFinite(startedAt) ? Math.max(0, Date.now() - startedAt) : 0;\n\nreturn [{\n  json: {\n    ok,\n    trace_id: input.trace_id ?? null,\n    workflow_id: 'BE3-AGENT',\n    data: result.data ?? null,\n    warnings,\n    evidence: result.evidence ?? [],\n    error,\n    metrics: { duration_ms: durationMs }\n  }\n}];"
       },
-      "id": "b526a444-52ed-4896-b2bf-b50531100bd1",
+      "id": "70e66497-51b4-4f01-bcee-ceab668a3741",
       "name": "BE3 공통 응답 만들기",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        5472,
-        1952
+        19648,
+        6896
       ]
     },
     {
@@ -150,13 +152,13 @@
         "width": 420,
         "color": 4
       },
-      "id": "fe54f59f-3834-4910-beb5-2e9fca5c288b",
+      "id": "6cf58615-2117-445a-9ec8-f62e247dd017",
       "name": "① BE3 시작점 안내",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        3600,
-        1584
+        16976,
+        6416
       ]
     },
     {
@@ -166,77 +168,77 @@
         "width": 420,
         "color": 3
       },
-      "id": "f2e798e7-76ff-4298-a226-8c23bb651a2b",
+      "id": "3a0d811c-7164-4686-944d-a7a3e897a2e2",
       "name": "② BE3 입력 계약 안내",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        3824,
-        2304
+        17264,
+        7424
       ]
     },
     {
       "parameters": {
-        "content": "## 채용공고 검색 자리\n\n구현할 내용:\n1. Metadata 조건 추출\n2. `OPEN` 공고 우선 필터\n3. 질의 임베딩 생성\n4. pgvector 유사도 검색\n5. 공고 단위로 결과 병합\n6. 추천 근거·유사도·원문 링크 반환",
+        "content": "## 채용공고 검색\n\n검색 질의에 text-embedding-3-small 임베딩을 생성하고 job_chunks와 search_jobs를 조인해 pgvector 유사도를 계산합니다.\n\n- 구조화 필터: 직무, 경력, 지역, 고용형태, 상태, 회사 ID\n- 공고별 최고 유사 청크 1건을 반환\n- 결과에 유사도, 근거 청크, 원문 링크 포함\n- OpenAI/Postgres credential은 n8n에서 선택",
         "height": 300,
         "width": 400,
         "color": 5
       },
-      "id": "63cddb39-cb8c-4757-8c9c-f489a977870e",
+      "id": "a8c9432c-0f69-42ab-a5d0-35ca777360fa",
       "name": "③ 검색 구현 안내",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        4304,
-        1440
+        17680,
+        6272
       ]
     },
     {
       "parameters": {
-        "content": "## HTML 수집·정규화\n\nHTML에서 제목, 회사, 직무, 경력, 지역, 고용형태, 상태, 게시일, 마감일, 원문 링크를 표준 필드로 정리합니다.\n\n현재 개발용 `content_hash`는 정규화 본문에서 계산합니다. 실제 DB 적재 전 해시 방식과 테이블 계약을 BE2와 확정합니다.\n\nURL 직접 수집은 아직 연결하지 않았습니다.",
+        "content": "## HTML 수집·정규화\n\n입력으로 전달된 JSON·HTML을 표준 필드로 정리합니다. 지원 입력은 payload.jobs, payload.job, payload.html입니다. URL 직접 요청 대신 호출 측에서 HTML을 전달합니다.\n\n제목, 회사, 직무, 경력, 지역, 고용형태, 상태, 날짜, 원문 링크를 추출합니다.",
         "height": 280,
         "width": 400,
         "color": 7
       },
-      "id": "d0bb8210-d100-4881-85eb-f5a001575766",
+      "id": "1538d6fd-3d4b-42ff-b9b6-9c25461f2160",
       "name": "④ 수집·정규화 안내",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        4848,
-        2368
+        18112,
+        7392
       ]
     },
     {
       "parameters": {
-        "content": "## 청킹 완료 / 임베딩·적재 대기\n\n- HTML `<section>` 단위로 나눈 뒤 긴 섹션은 문자 창으로 분할합니다.\n- 개발 기본값: 500자, overlap 80자\n- 결과는 공통 응답 `data.chunks`에서 확인합니다.\n\n임베딩 모델·차원과 Supabase 계약이 확정되면 벡터 생성·적재 노드를 연결합니다.",
+        "content": "## 청킹·임베딩·적재\n\n- HTML section 단위 우선 분할, 기본 500자 / overlap 80자\n- text-embedding-3-small, 1536차원\n- job_chunks에 청크·Metadata·벡터 Upsert\n- DB embedding 컬럼은 vector(1536)이어야 합니다.",
         "height": 300,
         "width": 400,
         "color": 2
       },
-      "id": "7a721ef3-4fc3-4c4b-bcfb-74d6d9fb1792",
+      "id": "c81d5536-d12a-41e4-a58f-6e1388f29c12",
       "name": "⑤ 임베딩·벡터 적재 안내",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        5312,
-        2368
+        18640,
+        7376
       ]
     },
     {
       "parameters": {
-        "content": "## 현재 상태\n\n완료된 개발 경로:\n- 개발용 가상 공고 JSON/HTML 입력\n- HTML 정규화와 metadata 구성\n- 개발용 본문 해시와 섹션 기반 청킹\n\n연결 대기:\n- URL 직접 수집\n- 확정 임베딩 모델·벡터 차원\n- BE2 Supabase 테이블/RPC와 실제 적재\n- metadata + vector 검색·추천",
+        "content": "## 현재 구현 범위\n\n- 입력 정규화와 HTML 파싱·청킹\n- text-embedding-3-small 임베딩 생성과 job_chunks Upsert\n- 검색 질의 임베딩과 metadata 필터·pgvector 검색\n- 공고별 유사도·근거·원문 링크 응답\n\n공고 생성은 BE2 책임입니다. 실제 검색/저장은 n8n credential과 DB vector schema로 통합 실행 검증해야 합니다.",
         "height": 260,
         "width": 380,
         "color": 3
       },
-      "id": "7115d71d-fee1-47b9-a86b-49ca71dfe708",
+      "id": "253b511a-d2f5-4660-b488-532045ef3982",
       "name": "⑥ BE3 현재 상태",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        5472,
-        1600
+        18848,
+        6432
       ]
     },
     {
@@ -244,24 +246,381 @@
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        5680,
-        1952
+        16672,
+        7008
       ],
-      "id": "67a3c01a-3856-4efe-acac-fbeb86268f05",
+      "id": "ea90131a-56b8-48fb-830e-eb9993795fe3",
       "name": "When clicking ‘Execute workflow’"
     },
     {
       "parameters": {
-        "jsCode": "const fixture = {\n  \"fixture_name\": \"BE3 local development jobs\",\n  \"fixture_version\": 1,\n  \"status\": \"temporary_dev_fixture\",\n  \"purpose\": \"BE3 정규화, metadata 필터, 검색 결과 형식, 중복·변경 공고 처리를 위한 개발용 가상 데이터\",\n  \"schema_note\": \"role, experience_level, region, employment_type 값은 docs/02_RAG_Architecture_Design_Draft.md의 제안에 맞춘 임시 값이며, BE2와 최종 규격을 맞춘 뒤 조정합니다.\",\n  \"hash_note\": \"content_hash는 원문에 고정하지 않았습니다. JOB-CRAWL-INGEST가 정규화된 본문으로 계산하는 값을 사용하세요.\",\n  \"jobs\": [\n    {\n      \"job_id\": \"DEV-JOB-001\",\n      \"company_id\": \"DEV-CO-001\",\n      \"company_name\": \"가상기업 해솔\",\n      \"title\": \"[교육용 가상 공고] 주니어 백엔드 개발자\",\n      \"role\": \"BACKEND\",\n      \"experience_level\": \"JUNIOR\",\n      \"region\": \"서울\",\n      \"employment_type\": \"FULL_TIME\",\n      \"status\": \"OPEN\",\n      \"posted_at\": \"2026-11-30\",\n      \"deadline\": \"2027-01-31\",\n      \"source_url\": \"https://example.com/jobs/DEV-JOB-001\",\n      \"is_mock\": true,\n      \"content_hash\": null,\n      \"content\": \"교육용 가상 데이터입니다. Java와 Spring Boot로 REST API를 개발하고 PostgreSQL 기반 서비스를 운영할 주니어 백엔드 개발자를 찾습니다. 신입 지원 가능하며 서울 근무 정규직입니다.\",\n      \"html\": \"<article data-job-id='DEV-JOB-001'>\\n  <h1>[교육용 가상 공고] 주니어 백엔드 개발자</h1>\\n  <p><strong>교육용 가상 데이터입니다.</strong></p>\\n  <dl><dt>회사</dt><dd>가상기업 해솔</dd><dt>직무</dt><dd>BACKEND</dd><dt>경력</dt><dd>JUNIOR</dd><dt>지역</dt><dd>서울</dd><dt>고용형태</dt><dd>FULL_TIME</dd><dt>모집상태</dt><dd>OPEN</dd><dt>마감일</dt><dd>2027-01-31</dd></dl>\\n  <section><h2>주요 업무</h2><p>Java와 Spring Boot 기반 REST API를 개발하고 PostgreSQL 서비스를 운영합니다.</p></section>\\n  <section><h2>자격 요건</h2><p>신입 지원 가능. 기본적인 Java 문법과 HTTP API 이해가 필요합니다.</p></section>\\n</article>\",\n      \"created_at\": \"2026-12-04T00:00:00+09:00\",\n      \"updated_at\": \"2026-12-04T00:00:00+09:00\"\n    },\n    {\n      \"job_id\": \"DEV-JOB-002\",\n      \"company_id\": \"DEV-CO-002\",\n      \"company_name\": \"가상기업 다온데이터\",\n      \"title\": \"[교육용 가상 공고] 데이터 엔지니어\",\n      \"role\": \"DATA_ENGINEER\",\n      \"experience_level\": \"MID\",\n      \"region\": \"부산\",\n      \"employment_type\": \"FULL_TIME\",\n      \"status\": \"OPEN\",\n      \"posted_at\": \"2026-12-01\",\n      \"deadline\": \"2027-01-15\",\n      \"source_url\": \"https://example.com/jobs/DEV-JOB-002\",\n      \"is_mock\": true,\n      \"content_hash\": null,\n      \"content\": \"교육용 가상 데이터입니다. Python과 SQL로 데이터 파이프라인을 개발하고 Airflow 배치 작업을 운영할 데이터 엔지니어를 모집합니다. 경력 3년 이상, 부산 근무 정규직입니다.\",\n      \"html\": \"<article data-job-id='DEV-JOB-002'>\\n  <h1>[교육용 가상 공고] 데이터 엔지니어</h1>\\n  <p><strong>교육용 가상 데이터입니다.</strong></p>\\n  <dl><dt>회사</dt><dd>가상기업 다온데이터</dd><dt>직무</dt><dd>DATA_ENGINEER</dd><dt>경력</dt><dd>MID</dd><dt>지역</dt><dd>부산</dd><dt>고용형태</dt><dd>FULL_TIME</dd><dt>모집상태</dt><dd>OPEN</dd><dt>마감일</dt><dd>2027-01-15</dd></dl>\\n  <section><h2>주요 업무</h2><p>Python과 SQL로 데이터 파이프라인을 개발하고 Airflow 배치 작업을 운영합니다.</p></section>\\n  <section><h2>자격 요건</h2><p>데이터 엔지니어링 경력 3년 이상, 관계형 데이터베이스 활용 경험이 필요합니다.</p></section>\\n</article>\",\n      \"created_at\": \"2026-12-04T00:00:00+09:00\",\n      \"updated_at\": \"2026-12-04T00:00:00+09:00\"\n    },\n    {\n      \"job_id\": \"DEV-JOB-003\",\n      \"company_id\": \"DEV-CO-003\",\n      \"company_name\": \"가상기업 모아웹\",\n      \"title\": \"[교육용 가상 공고] 주니어 프론트엔드 개발자\",\n      \"role\": \"FRONTEND\",\n      \"experience_level\": \"JUNIOR\",\n      \"region\": \"경기 성남\",\n      \"employment_type\": \"CONTRACT\",\n      \"status\": \"OPEN\",\n      \"posted_at\": \"2026-12-02\",\n      \"deadline\": \"2027-02-10\",\n      \"source_url\": \"https://example.com/jobs/DEV-JOB-003\",\n      \"is_mock\": true,\n      \"content_hash\": null,\n      \"content\": \"교육용 가상 데이터입니다. React와 TypeScript로 웹 화면을 개발하고 API 연동을 담당할 주니어 프론트엔드 개발자를 모집합니다. 경기 성남 근무 계약직입니다.\",\n      \"html\": \"<article data-job-id='DEV-JOB-003'>\\n  <h1>[교육용 가상 공고] 주니어 프론트엔드 개발자</h1>\\n  <p><strong>교육용 가상 데이터입니다.</strong></p>\\n  <dl><dt>회사</dt><dd>가상기업 모아웹</dd><dt>직무</dt><dd>FRONTEND</dd><dt>경력</dt><dd>JUNIOR</dd><dt>지역</dt><dd>경기 성남</dd><dt>고용형태</dt><dd>CONTRACT</dd><dt>모집상태</dt><dd>OPEN</dd><dt>마감일</dt><dd>2027-02-10</dd></dl>\\n  <section><h2>주요 업무</h2><p>React와 TypeScript로 웹 화면을 개발하고 REST API를 연동합니다.</p></section>\\n  <section><h2>자격 요건</h2><p>신입 지원 가능. JavaScript와 HTML/CSS의 기본 이해가 필요합니다.</p></section>\\n</article>\",\n      \"created_at\": \"2026-12-04T00:00:00+09:00\",\n      \"updated_at\": \"2026-12-04T00:00:00+09:00\"\n    },\n    {\n      \"job_id\": \"DEV-JOB-004\",\n      \"company_id\": \"DEV-CO-004\",\n      \"company_name\": \"가상기업 온빛시스템\",\n      \"title\": \"[교육용 가상 공고] 백엔드 개발자\",\n      \"role\": \"BACKEND\",\n      \"experience_level\": \"JUNIOR\",\n      \"region\": \"서울\",\n      \"employment_type\": \"FULL_TIME\",\n      \"status\": \"CLOSED\",\n      \"posted_at\": \"2026-10-15\",\n      \"deadline\": \"2026-11-30\",\n      \"source_url\": \"https://example.com/jobs/DEV-JOB-004\",\n      \"is_mock\": true,\n      \"content_hash\": null,\n      \"content\": \"교육용 가상 데이터입니다. Java 기반 API 개발 공고로, 모집이 마감된 상태입니다. 열린 서울 주니어 백엔드 공고만 찾을 때 검색 결과에서 제외되어야 합니다.\",\n      \"html\": \"<article data-job-id='DEV-JOB-004'>\\n  <h1>[교육용 가상 공고] 백엔드 개발자</h1>\\n  <p><strong>교육용 가상 데이터입니다.</strong></p>\\n  <dl><dt>회사</dt><dd>가상기업 온빛시스템</dd><dt>직무</dt><dd>BACKEND</dd><dt>경력</dt><dd>JUNIOR</dd><dt>지역</dt><dd>서울</dd><dt>고용형태</dt><dd>FULL_TIME</dd><dt>모집상태</dt><dd>CLOSED</dd><dt>마감일</dt><dd>2026-11-30</dd></dl>\\n  <section><h2>주요 업무</h2><p>Java 기반 API를 개발하고 기존 서비스를 유지보수합니다.</p></section>\\n  <section><h2>상태 안내</h2><p>모집이 마감된 교육용 가상 공고입니다.</p></section>\\n</article>\",\n      \"created_at\": \"2026-12-04T00:00:00+09:00\",\n      \"updated_at\": \"2026-12-04T00:00:00+09:00\"\n    },\n    {\n      \"job_id\": \"DEV-JOB-005\",\n      \"company_id\": \"DEV-CO-005\",\n      \"company_name\": \"가상기업 별숲AI\",\n      \"title\": \"[교육용 가상 공고] 시니어 머신러닝 엔지니어\",\n      \"role\": \"AI_ML\",\n      \"experience_level\": \"SENIOR\",\n      \"region\": \"전국(원격)\",\n      \"employment_type\": \"FULL_TIME\",\n      \"status\": \"OPEN\",\n      \"posted_at\": \"2026-12-03\",\n      \"deadline\": \"2027-02-28\",\n      \"source_url\": \"https://example.com/jobs/DEV-JOB-005\",\n      \"is_mock\": true,\n      \"content_hash\": null,\n      \"content\": \"교육용 가상 데이터입니다. Python과 PyTorch로 추천 모델을 개발하고 모델 평가·배포를 담당할 시니어 머신러닝 엔지니어를 모집합니다. 원격 근무 정규직입니다.\",\n      \"html\": \"<article data-job-id='DEV-JOB-005'>\\n  <h1>[교육용 가상 공고] 시니어 머신러닝 엔지니어</h1>\\n  <p><strong>교육용 가상 데이터입니다.</strong></p>\\n  <dl><dt>회사</dt><dd>가상기업 별숲AI</dd><dt>직무</dt><dd>AI_ML</dd><dt>경력</dt><dd>SENIOR</dd><dt>지역</dt><dd>전국(원격)</dd><dt>고용형태</dt><dd>FULL_TIME</dd><dt>모집상태</dt><dd>OPEN</dd><dt>마감일</dt><dd>2027-02-28</dd></dl>\\n  <section><h2>주요 업무</h2><p>Python과 PyTorch로 추천 모델을 개발하고 모델 평가와 배포를 담당합니다.</p></section>\\n  <section><h2>자격 요건</h2><p>머신러닝 실무 경력 5년 이상, 서비스 모델 운영 경험이 필요합니다.</p></section>\\n</article>\",\n      \"created_at\": \"2026-12-04T00:00:00+09:00\",\n      \"updated_at\": \"2026-12-04T00:00:00+09:00\"\n    }\n  ],\n  \"search_scenarios\": [\n    {\n      \"scenario_id\": \"SEARCH-001\",\n      \"query\": \"서울에서 신입 백엔드 개발자 공고 추천해줘\",\n      \"filters\": {\n        \"role\": \"BACKEND\",\n        \"experience_level\": \"JUNIOR\",\n        \"region\": \"서울\",\n        \"employment_type\": \"FULL_TIME\",\n        \"status\": \"OPEN\"\n      },\n      \"top_k\": 5,\n      \"expected_job_ids\": [\n        \"DEV-JOB-001\"\n      ]\n    },\n    {\n      \"scenario_id\": \"SEARCH-002\",\n      \"query\": \"원격으로 일하는 머신러닝 엔지니어\",\n      \"filters\": {\n        \"role\": \"AI_ML\",\n        \"region\": \"전국(원격)\",\n        \"status\": \"OPEN\"\n      },\n      \"top_k\": 5,\n      \"expected_job_ids\": [\n        \"DEV-JOB-005\"\n      ]\n    },\n    {\n      \"scenario_id\": \"SEARCH-003\",\n      \"query\": \"서울 신입 백엔드 정규직 중 모집 중인 공고\",\n      \"filters\": {\n        \"role\": \"BACKEND\",\n        \"experience_level\": \"JUNIOR\",\n        \"region\": \"서울\",\n        \"employment_type\": \"FULL_TIME\",\n        \"status\": \"OPEN\"\n      },\n      \"top_k\": 5,\n      \"expected_job_ids\": [\n        \"DEV-JOB-001\"\n      ],\n      \"excluded_job_ids\": [\n        \"DEV-JOB-004\"\n      ]\n    }\n  ],\n  \"ingest_scenarios\": [\n    {\n      \"scenario_id\": \"INGEST-001\",\n      \"description\": \"jobs의 5개 공고를 첫 적재 대상으로 사용합니다.\",\n      \"job_ids\": [\n        \"DEV-JOB-001\",\n        \"DEV-JOB-002\",\n        \"DEV-JOB-003\",\n        \"DEV-JOB-004\",\n        \"DEV-JOB-005\"\n      ]\n    },\n    {\n      \"scenario_id\": \"INGEST-002\",\n      \"description\": \"DEV-JOB-001을 같은 HTML로 다시 전달합니다. 두 번째 실행에서는 중복 저장·재임베딩을 건너뛰어야 합니다.\",\n      \"job_ids\": [\n        \"DEV-JOB-001\",\n        \"DEV-JOB-001\"\n      ]\n    },\n    {\n      \"scenario_id\": \"INGEST-003\",\n      \"description\": \"동일 job_id의 본문을 바꿔 증분 갱신을 확인합니다. updated_html을 정규화한 뒤 새 content_hash를 계산합니다.\",\n      \"base_job_id\": \"DEV-JOB-001\",\n      \"updated_at\": \"2026-12-04T01:00:00+09:00\",\n      \"updated_content\": \"교육용 가상 데이터입니다. Java와 Spring Boot 기반 REST API를 개발합니다. 추가 요건: Docker 컨테이너 운영 경험이 있으면 우대합니다.\",\n      \"updated_html\": \"<article data-job-id='DEV-JOB-001'>\\n  <h1>[교육용 가상 공고] 주니어 백엔드 개발자</h1>\\n  <p><strong>교육용 가상 데이터입니다.</strong></p>\\n  <dl><dt>회사</dt><dd>가상기업 해솔</dd><dt>직무</dt><dd>BACKEND</dd><dt>경력</dt><dd>JUNIOR</dd><dt>지역</dt><dd>서울</dd><dt>고용형태</dt><dd>FULL_TIME</dd><dt>모집상태</dt><dd>OPEN</dd><dt>마감일</dt><dd>2027-01-31</dd></dl>\\n  <section><h2>주요 업무</h2><p>Java와 Spring Boot 기반 REST API를 개발합니다.</p></section>\\n  <section><h2>우대 사항</h2><p>Docker 컨테이너 운영 경험이 있으면 우대합니다.</p></section>\\n</article>\"\n    }\n  ],\n  \"operation\": \"ingest\",\n  \"options\": {\n    \"dry_run\": true,\n    \"chunk_size_chars\": 500,\n    \"chunk_overlap_chars\": 80\n  }\n}\nreturn [{ json: fixture }];\n\n"
+        "jsCode": "const rows = $input.all().map(item => item.json?.job ?? item.json ?? {});\n\nconst jobs = rows.map(row => ({\n  ...row,\n  job_id: row.job_id ?? row.id ?? row.external_id,\n  company_id: row.company_id ?? null,\n  company_name: row.company_name ?? row.company ?? row.employer_name,\n  title: row.title ?? row.job_title,\n  role: row.role ?? row.job_role ?? row.job_category,\n  experience_level: row.experience_level ?? row.experience ?? row.experience_type,\n  region: row.region ?? row.location,\n  employment_type: row.employment_type ?? row.employment,\n  status: row.status ?? row.job_status,\n  posted_at: row.posted_at ?? row.published_at,\n  deadline: row.deadline ?? row.expires_at,\n  source_url: row.source_url ?? row.url,\n  is_mock: typeof row.is_mock === 'boolean' ? row.is_mock : /교육용\\s*가상\\s*(?:채용\\s*)?공고/.test(String(row.body ?? row.content ?? '')),\n  content: row.content ?? row.description ?? row.body ?? row.raw_text ?? '',\n  html: row.html ?? row.source_html ?? row.raw_html ?? ''\n}));\n\nconst now = Date.now();\nreturn [{\n  json: {\n    trace_id: 'trace-pg-' + now,\n    request_id: 'request-pg-' + now,\n    source: 'manual',\n    requested_at: new Date().toISOString(),\n    payload: { operation: 'ingest', filters: {}, jobs },\n    options: {\n      dry_run: false,\n      chunk_size_chars: 500,\n      chunk_overlap_chars: 80\n    }\n  }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        5904,
-        1952
+        16976,
+        7008
       ],
-      "id": "29f1dfb8-f704-4f79-b151-b0ccc39b0a60",
+      "id": "01c5172f-12b9-4b6a-a719-64aebdf50926",
       "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "schema": {
+          "__rl": true,
+          "value": "public",
+          "mode": "list",
+          "cachedResultName": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "search_jobs",
+          "mode": "list",
+          "cachedResultName": "search_jobs"
+        },
+        "where": {
+          "values": []
+        },
+        "sort": {
+          "values": []
+        },
+        "options": {}
+      },
+      "id": "5af5d801-8a0a-4314-8e37-fd454422ca69",
+      "name": "PostgreSQL Select search_jobs",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        16816,
+        7008
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "XeauSsGKttmQuTGg",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## PostgreSQL 테스트 및 저장 경로\r\n\r\n수동 실행 → Select search_jobs → 정규화 → 청킹 → 청크별 OpenAI 임베딩 → Upsert job_chunks 순서로 실행합니다.\r\n\r\nOpenAI Credential과 Postgres Credential을 각 노드에서 선택하세요. 임베딩 모델은 text-embedding-3-small, 기본 차원은 1536입니다. DB embedding 컬럼은 vector(1536)이어야 합니다.",
+        "height": 360,
+        "width": 430,
+        "color": 5
+      },
+      "id": "f791fa06-42c0-462f-a6db-ac04078939d5",
+      "name": "⑦ PostgreSQL 테스트 경로 안내",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        19136,
+        7312
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const result = $input.first()?.json ?? {};\nif (result.ok !== true) {\n  throw new Error(result.error?.message ?? '청킹 결과가 성공 상태가 아니어서 DB 저장을 중단했습니다.');\n}\nconst chunks = result.data?.chunks;\nif (!Array.isArray(chunks) || chunks.length === 0) {\n  throw new Error('저장할 청크가 없습니다.');\n}\nconst createdAt = new Date().toISOString();\nreturn chunks.map(chunk => ({\n  json: {\n    chunk_id: chunk.chunk_id,\n    job_id: chunk.job_id,\n    chunk_index: chunk.chunk_index,\n    content: chunk.content,\n    section: chunk.section ?? null,\n    metadata: chunk.metadata ?? {},\n    embedding_status: chunk.embedding_status ?? 'PENDING',\n    chunk_hash: chunk.chunk_hash ?? null,\n    embedding: chunk.embedding ?? null,\n    embedding_model: chunk.embedding_model ?? null,\n    embedding_dim: chunk.embedding_dim ?? null,\n    content_hash: chunk.chunk_hash ?? chunk.content_hash,\n    created_at: createdAt\n  }\n}));"
+      },
+      "id": "4550ca89-f8b8-4a8a-9f88-7fdd75276af7",
+      "name": "청크 DB 저장 행 만들기",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        18416,
+        6896
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "schema": {
+          "__rl": true,
+          "value": "public",
+          "mode": "list",
+          "cachedResultName": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "job_chunks",
+          "mode": "list",
+          "cachedResultName": "job_chunks"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "chunk_id"
+          ],
+          "schema": [
+            {
+              "id": "chunk_id",
+              "displayName": "chunk_id",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "job_id",
+              "displayName": "job_id",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "chunk_index",
+              "displayName": "chunk_index",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "section",
+              "displayName": "section",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "content",
+              "displayName": "content",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "embedding",
+              "displayName": "embedding",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "embedding_model",
+              "displayName": "embedding_model",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "embedding_dim",
+              "displayName": "embedding_dim",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "embedding_status",
+              "displayName": "embedding_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "content_hash",
+              "displayName": "content_hash",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "chunk_hash",
+              "displayName": "chunk_hash",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "metadata",
+              "displayName": "metadata",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "object",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "e20b5bf9-3642-489c-b863-d6b5b5fb62a6",
+      "name": "PostgreSQL Upsert job_chunks",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        19136,
+        6896
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "XeauSsGKttmQuTGg",
+          "name": "Postgres account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const base = $('청킹·임베딩·벡터 적재 로직 자리').first()?.json ?? {};\nconst savedRows = $input.all();\nconst failedRow = savedRows.find(item => item.json?.error || item.json?.message && !item.json?.chunk_id);\nif (failedRow) return [{ json: { ...base, ok: false, module_status: 'ERROR', data: null, warnings: base.warnings ?? [], error: { code: 'DB_CONSTRAINT_ERROR', message: String(failedRow.json.error?.message ?? failedRow.json.error ?? failedRow.json.message ?? 'job_chunks 저장에 실패했습니다.'), retryable: false } } }];\nconst warnings = (Array.isArray(base.warnings) ? [...base.warnings] : [])\n  .filter(message => !String(message).includes('임베딩 모델·차원이 미확정'));\nwarnings.push('text-embedding-3-small 모델로 1536차원 임베딩을 생성해 job_chunks에 저장했습니다.');\n\nconst chunksForOutput = (base.data?.chunks ?? []).map(({ embedding, ...chunk }) => ({\n  ...chunk,\n  embedding_status: 'GENERATED',\n  embedding_model: 'text-embedding-3-small',\n  embedding_dim: 1536\n}));\n\nreturn [{\n  json: {\n    ...base,\n    module_status: 'STORED',\n    ingest_stage: 'stored',\n    data: {\n      ...(base.data ?? {}),\n      embedding_status: 'GENERATED',\n      storage_status: 'UPSERTED',\n      stored_chunks: savedRows.length,\n      chunks: chunksForOutput\n    },\n    warnings,\n    error: null\n  }\n}];"
+      },
+      "id": "02ca69af-f149-4a6b-922d-9299a584ab7c",
+      "name": "저장된 청크 결과 정리",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        19376,
+        6896
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/embeddings",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { model: 'text-embedding-3-small', input: $json.content } }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "id": "172682fc-e689-4784-9667-ec00f2057dd1",
+      "typeVersion": 4.2,
+      "position": [
+        18656,
+        6896
+      ],
+      "name": "OpenAI 임베딩 생성",
+      "credentials": {
+        "openAiApi": {
+          "id": "9PAe1u8z6ikCiwCk",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const base = $('청크 DB 저장 행 만들기').item.json;\nconst response = $input.item.json;\nconst vector = response.data?.[0]?.embedding;\nif (!Array.isArray(vector)) throw new Error('OpenAI 응답에서 embedding 벡터를 찾지 못했습니다.');\nif (vector.length !== 1536) throw new Error('예상한 1536차원과 다른 임베딩 차원입니다: ' + vector.length);\nreturn { json: { ...base, embedding: '[' + vector.join(',') + ']', embedding_status: 'GENERATED', embedding_model: 'text-embedding-3-small', embedding_dim: vector.length } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "id": "6a09f12b-86a2-48e1-9dce-e96630cd6cd3",
+      "typeVersion": 2,
+      "position": [
+        18896,
+        6896
+      ],
+      "name": "임베딩 결과를 저장 컬럼에 매핑"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/embeddings",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { model: 'text-embedding-3-small', input: $json.search_query } }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "654ca2b8-b703-4aa3-b65c-4bb4d6ac098a",
+      "name": "검색 질의 임베딩 생성",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        17968,
+        6592
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "9PAe1u8z6ikCiwCk",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH query_vector AS (SELECT $1::vector AS value), ranked AS (\n  SELECT j.job_id, j.company_id, j.company_name, j.title,\n         j.job_category AS role, j.experience_type AS experience_level,\n         j.region, j.employment_type, j.status, j.source_url,\n         j.is_synthetic AS is_mock, j.required_skills, j.preferred_skills,\n         c.chunk_index, c.content AS matched_chunk,\n         GREATEST(0.0, LEAST(1.0, 1 - (c.embedding <=> q.value))) AS similarity,\n         ROW_NUMBER() OVER (PARTITION BY j.job_id ORDER BY c.embedding <=> q.value) AS job_rank\n  FROM public.job_chunks c\n  JOIN public.search_jobs j ON j.job_id = c.job_id\n  CROSS JOIN query_vector q\n  WHERE c.embedding IS NOT NULL\n    AND c.embedding_model = 'text-embedding-3-small'\n    AND c.embedding_dim = 1536\n    AND ($2::text IS NULL OR j.job_category ILIKE '%' || $2 || '%')\n    AND ($3::text IS NULL OR j.experience_type ILIKE '%' || $3 || '%')\n    AND ($4::text IS NULL OR j.region ILIKE '%' || $4 || '%')\n    AND ($5::text IS NULL OR j.employment_type ILIKE '%' || $5 || '%')\n    AND ($6::integer IS NULL OR j.experience_min >= $6::integer)\n    AND ($7::text IS NULL OR lower(j.status) = lower($7))\n    AND ($8::text IS NULL OR j.company_id::text = $8)\n    AND (j.closes_at IS NULL OR j.closes_at >= now())\n)\nSELECT job_id, company_id, company_name, title, role, experience_level,\n       region, employment_type, status, source_url, is_mock,\n       required_skills, preferred_skills, chunk_index, matched_chunk, similarity\nFROM ranked\nWHERE job_rank = 1\nORDER BY similarity DESC\nLIMIT $9::integer;",
+        "options": {
+          "queryReplacement": "={{ ['[' + $json.data[0].embedding.join(',') + ']', $('채용공고 검색 로직 자리').first().json.search_filters.role ?? null, $('채용공고 검색 로직 자리').first().json.search_filters.experience_level ?? null, $('채용공고 검색 로직 자리').first().json.search_filters.region ?? null, $('채용공고 검색 로직 자리').first().json.search_filters.employment_type ?? null, $('채용공고 검색 로직 자리').first().json.search_filters.experience_min ?? null, $('채용공고 검색 로직 자리').first().json.search_filters.status ?? null, $('채용공고 검색 로직 자리').first().json.search_company_id ?? null, $('채용공고 검색 로직 자리').first().json.search_top_k] }}"
+        }
+      },
+      "id": "bde963ac-a800-4bcf-9441-cfbd9b69fd41",
+      "name": "PostgreSQL job_chunks 벡터 검색",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        18208,
+        6592
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "XeauSsGKttmQuTGg",
+          "name": "Postgres account"
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const base = $('채용공고 검색 로직 자리').first()?.json ?? {};\nconst rows = $input.all().map(item => item.json ?? {});\nconst failed = rows.find(row => row.error || row.message && !row.job_id);\nif (failed) return [{ json: { ...base, ok: false, module_status: 'ERROR', data: null, warnings: [], evidence: [], error: { code: 'DB_CONSTRAINT_ERROR', message: String(failed.error?.message ?? failed.error ?? failed.message ?? 'job_chunks 벡터 검색에 실패했습니다.'), retryable: false } } }];\nconst jobs = rows.filter(row => row.job_id).map(row => ({\n  job_id: row.job_id, company_id: row.company_id ?? null, company_name: row.company_name ?? '',\n  title: row.title ?? '', role: row.role ?? null, experience_level: row.experience_level ?? null,\n  region: row.region ?? null, employment_type: row.employment_type ?? null, status: row.status ?? null,\n  source_url: row.source_url ?? null, is_mock: row.is_mock === true,\n  similarity: Number(row.similarity ?? 0),\n  reason: String(row.matched_chunk ?? '').trim().slice(0, 320),\n  matched_chunk_index: Number(row.chunk_index ?? 0),\n  required_skills: row.required_skills ?? [], preferred_skills: row.preferred_skills ?? []\n}));\nconst noResult = jobs.length === 0;\nreturn [{ json: { ...base, ok: !noResult, module_status: noResult ? 'NO_RESULT' : 'SEARCHED', data: { query: base.search_query, filters: base.search_filters, jobs, result_count: jobs.length }, warnings: [], evidence: jobs.filter(job => job.source_url).map(job => ({ title: job.title, url: job.source_url, published_at: null })), error: noResult ? { code: 'NO_RESULT', message: '조건에 맞는 채용공고를 찾지 못했습니다.', retryable: false } : null } }];"
+      },
+      "id": "d07eb9ea-a85b-42bd-9737-481b7b7c8826",
+      "name": "검색 결과 공고별 정리",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        18448,
+        6592
+      ]
     }
   ],
   "pinData": {},
@@ -328,7 +687,7 @@
       "main": [
         [
           {
-            "node": "BE3 공통 응답 만들기",
+            "node": "검색 질의 임베딩 생성",
             "type": "main",
             "index": 0
           }
@@ -350,7 +709,7 @@
       "main": [
         [
           {
-            "node": "BE3 공통 응답 만들기",
+            "node": "청크 DB 저장 행 만들기",
             "type": "main",
             "index": 0
           }
@@ -361,7 +720,7 @@
       "main": [
         [
           {
-            "node": "Code in JavaScript",
+            "node": "PostgreSQL Select search_jobs",
             "type": "main",
             "index": 0
           }
@@ -378,6 +737,105 @@
           }
         ]
       ]
+    },
+    "PostgreSQL Select search_jobs": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PostgreSQL Upsert job_chunks": {
+      "main": [
+        [
+          {
+            "node": "저장된 청크 결과 정리",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "저장된 청크 결과 정리": {
+      "main": [
+        [
+          {
+            "node": "BE3 공통 응답 만들기",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "임베딩 결과를 저장 컬럼에 매핑": {
+      "main": [
+        [
+          {
+            "node": "PostgreSQL Upsert job_chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "청크 DB 저장 행 만들기": {
+      "main": [
+        [
+          {
+            "node": "OpenAI 임베딩 생성",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI 임베딩 생성": {
+      "main": [
+        [
+          {
+            "node": "임베딩 결과를 저장 컬럼에 매핑",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "검색 질의 임베딩 생성": {
+      "main": [
+        [
+          {
+            "node": "PostgreSQL job_chunks 벡터 검색",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PostgreSQL job_chunks 벡터 검색": {
+      "main": [
+        [
+          {
+            "node": "검색 결과 공고별 정리",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "검색 결과 공고별 정리": {
+      "main": [
+        [
+          {
+            "node": "BE3 공통 응답 만들기",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
@@ -385,7 +843,7 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "9a050ff3-aaa3-4374-8fb0-3cf927ee8385",
+  "versionId": "9ccd6ee3-4fcb-4893-8d7f-261ce5fe35bd",
   "meta": {
     "instanceId": "f6e0a1e2ac41945a9aa7ff8a8aaa0cebc12a3bcc981a929ad5cf810a090e11ae"
   },
