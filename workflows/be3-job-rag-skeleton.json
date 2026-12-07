@@ -266,7 +266,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT to_jsonb(j) AS job\\nFROM public.jobs AS j\\nWHERE j.is_mock IS TRUE\\nORDER BY j.job_id\\nLIMIT 100;",
+        "query": "SELECT to_jsonb(j) AS job\nFROM public.jobs AS j\nWHERE j.is_mock IS TRUE\nORDER BY j.job_id\nLIMIT 100;",
         "options": {}
       },
       "id": "b24b8b0e-4fb8-4fc2-9ff2-b4de35137e92",
@@ -276,8 +276,7 @@
       "position": [
         5680,
         1952
-      ],
-      "credentials": {}
+      ]
     },
     {
       "parameters": {
