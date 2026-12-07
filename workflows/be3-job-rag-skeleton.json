@@ -265,14 +265,35 @@
     },
     {
       "parameters": {
-        "operation": "executeQuery",
-        "query": "SELECT to_jsonb(j) AS job\nFROM public.jobs AS j\nWHERE j.is_mock IS TRUE\nORDER BY j.job_id\nLIMIT 100;",
+        "resource": "database",
+        "operation": "select",
+        "schema": {
+          "__rl": true,
+          "value": "public",
+          "mode": "list",
+          "cachedResultName": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "search_jobs",
+          "mode": "list",
+          "cachedResultName": "search_jobs"
+        },
+        "returnAll": false,
+        "limit": 50,
+        "where": {
+          "values": []
+        },
+        "combineConditions": "AND",
+        "sort": {
+          "values": []
+        },
         "options": {}
       },
       "id": "b24b8b0e-4fb8-4fc2-9ff2-b4de35137e92",
-      "name": "PostgreSQL에서 교육용 공고 읽기",
+      "name": "PostgreSQL Select search_jobs",
       "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.5,
+      "typeVersion": 2.6,
       "position": [
         5680,
         1952
@@ -280,7 +301,7 @@
     },
     {
       "parameters": {
-        "content": "## PostgreSQL 테스트 입력 경로\\n\\n`Execute workflow → PostgreSQL → Code adapter → 입력 정규화 → 청킹` 순서로 실행합니다.\\n\\nPostgres Credential은 이 노드에서 직접 선택하세요. 쿼리는 `public.jobs`의 `is_mock = true` 공고를 최대 100건 읽습니다.\\n\\n어댑터는 각 DB 행을 `payload.jobs`에 모으고 회사·제목·본문 필드 별칭을 매핑합니다. BE2가 확정한 스키마에서 테이블/컬럼 또는 원문 저장 위치가 다르면 쿼리와 어댑터를 함께 맞춰야 합니다. PRD 설계 초안의 `jobs` 테이블은 본문 컬럼을 확정하지 않았으므로, 원문 `content`/`html`이 없으면 기존 검증 단계에서 오류가 납니다.\\n\\n현재 경로는 `dry_run: true`라 DB에 쓰지 않습니다.",
+        "content": "## PostgreSQL Select 테스트 경로\\n\\n`Execute workflow → PostgreSQL Select search_jobs → Code 어댑터 → 입력 정규화 → 청킹` 순서로 실행합니다.\\n\\nPostgres Credential은 가져온 워크플로우에서 직접 선택하세요. 설정은 화면 예시와 같이 `Operation: Select`, `Schema: public`, `Table: search_jobs`, `Return All: 끔`, `Limit: 50`입니다. Select Rows 조건은 비워 두어 테이블의 첫 50개 행을 읽습니다.\\n\\n어댑터는 결과 행들을 `payload.jobs` 배열로 모아 기존 BE3 입력 형식에 연결합니다. `search_jobs`의 본문/HTML 컬럼이 BE3가 읽는 `content`, `description`, `body`, `raw_text`, `html`, `source_html`, `raw_html` 중 하나인지 확인하세요. 그 외 이름이면 어댑터 매핑을 수정해야 합니다.\\n\\n기존 BE3 검증은 교육용 데이터(`is_mock: true`)를 요구하고, 현재 `dry_run: true`라 DB에 쓰지 않습니다.",
         "height": 360,
         "width": 430,
         "color": 5
