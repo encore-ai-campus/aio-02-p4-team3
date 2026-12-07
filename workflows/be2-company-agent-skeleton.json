@@ -11,7 +11,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const input = $input.first()?.json ?? {};\nconst payload = input.payload ?? {};\nconst options = input.options ?? {};\nconst query = String(payload.query ?? '').trim();\nconst requestedOperation = String(payload.operation ?? '').trim();\nconst operation = requestedOperation === 'company_links' || /뉴스|지도|주소/.test(query) ? 'company_links' : 'company_lookup';\n\nreturn [{\n  json: {\n    trace_id: input.trace_id ?? `trace-${Date.now()}`,\n    request_id: input.request_id ?? `request-${Date.now()}`,\n    source: input.source ?? 'BE1',\n    requested_at: input.requested_at ?? new Date().toISOString(),\n    session_id: input.session_id ?? null,\n    payload: {\n      query,\n      company_name: String(payload.company_name ?? '').trim() || null,\n      company_id: payload.company_id ?? null,\n      operation: requestedOperation || 'search',\n      filters: payload.filters ?? {},\n      crno: String(payload.crno ?? '').trim(),\n      address: String(payload.address ?? '').trim()\n    },\n    options: { dry_run: options.dry_run ?? true, top_k: options.top_k ?? 5 },\n    workflow_id: 'BE2-AGENT',\n    operation\n  }\n}];"
+        "jsCode": "const input = $input.first()?.json ?? {};\nconst payload = input.payload ?? {};\nconst options = input.options ?? {};\nconst query = String(payload.query ?? '').trim();\nconst requestedOperation = String(payload.operation ?? '').trim();\nconst extractCompanyName = (value) => {\n  const normalized = String(value ?? '').replace(/\\s+/g, ' ').trim();\n  if (!normalized) return null;\n  const cleaned = normalized\n    .replace(/기업\\s*분석\\s*도구(?:를)?(?:\\s*(?:사용(?:해서|하여)?|통해|로))?/gi, ' ')\n    .replace(/(?:공식\\s*)?기업\\s*(?:기본\\s*)?정보(?:만)?/gi, ' ')\n    .replace(/(?:회사|기업)\\s*(?:정보|분석|조회|검색)?/gi, ' ')\n    .replace(/알려\\s*줘|알려\\s*주세요|조회(?:해)?\\s*줘|검색(?:해)?\\s*줘|확인(?:해)?\\s*줘|제공해\\s*줘|해주세요|해\\s*줘/gi, ' ')\n    .replace(/[?!.\\,\\\"“”‘’]/g, ' ')\n    .replace(/\\s+/g, ' ')\n    .trim();\n  return cleaned.replace(/^(?:에|의|을|를|만|좀)\\s+/, '').replace(/\\s+(?:에|의|을|를|만|좀)$/, '').trim() || null;\n};\nconst companyName = String(payload.company_name ?? '').trim() || extractCompanyName(query);\nconst operation = requestedOperation === 'company_links' || /뉴스|지도|주소/.test(query) ? 'company_links' : 'company_lookup';\n\nreturn [{\n  json: {\n    trace_id: input.trace_id ?? `trace-${Date.now()}`,\n    request_id: input.request_id ?? `request-${Date.now()}`,\n    source: input.source ?? 'BE1',\n    requested_at: input.requested_at ?? new Date().toISOString(),\n    session_id: input.session_id ?? null,\n    payload: {\n      query,\n      company_name: companyName,\n      company_id: payload.company_id ?? null,\n      operation: requestedOperation || 'search',\n      filters: payload.filters ?? {},\n      crno: String(payload.crno ?? '').trim(),\n      address: String(payload.address ?? '').trim()\n    },\n    options: { dry_run: options.dry_run ?? true, top_k: options.top_k ?? 5 },\n    workflow_id: 'BE2-AGENT',\n    operation\n  }\n}];"
       },
       "id": "be2-normalize",
       "name": "입력 정규화 및 요청 유형 확인",
@@ -43,7 +43,7 @@
     },
     {
       "parameters": {
-        "workflowId": { "__rl": true, "mode": "list", "value": "REPLACE_P4_03_WORKFLOW_ID", "cachedResultName": "P4-03 기업 기본정보 조회" },
+        "workflowId": { "__rl": true, "mode": "list", "value": "kNDkEMDAka6rIr2G", "cachedResultUrl": "/workflow/kNDkEMDAka6rIr2G", "cachedResultName": "P4-03 기업 기본정보 조회" },
         "workflowInputs": {
           "mappingMode": "defineBelow",
           "value": {
@@ -70,7 +70,7 @@
     },
     {
       "parameters": {
-        "workflowId": { "__rl": true, "mode": "list", "value": "REPLACE_P4_04_WORKFLOW_ID", "cachedResultName": "P4-04 뉴스·지도 검색 링크 생성" },
+        "workflowId": { "__rl": true, "mode": "list", "value": "JyG5P1Rw5ZoDTTIe", "cachedResultUrl": "/workflow/JyG5P1Rw5ZoDTTIe", "cachedResultName": "P4-04 뉴스·지도 검색 링크 생성" },
         "workflowInputs": {
           "mappingMode": "defineBelow",
           "value": {
