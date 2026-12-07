@@ -1,0 +1,167 @@
+{
+  "name": "ConnectJob · Tavily 검색",
+  "nodes": [
+    {
+      "id": "b99e572a-4e2e-4f75-abfd-c0c2f5599762",
+      "name": "Sub-workflow 입력 받기",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -180,
+        0
+      ],
+      "parameters": {
+        "inputSource": "jsonExample",
+        "jsonExample": "{\n  \"trace_id\": \"trace-mock-001\",\n  \"request_id\": \"request-mock-001\",\n  \"source\": \"manual\",\n  \"requested_at\": \"2026-12-04T09:00:00.000Z\",\n  \"session_id\": \"session-mock-001\",\n  \"payload\": {\n    \"query\": \"삼성전자 최근 뉴스\",\n    \"company_name\": \"삼성전자\",\n    \"company_id\": null,\n    \"operation\": \"search\",\n    \"filters\": {\n      \"topic\": \"news\"\n    }\n  },\n  \"options\": {\n    \"dry_run\": false,\n    \"top_k\": 3\n  }\n}"
+      }
+    },
+    {
+      "id": "51482d45-398c-4875-8e5d-fdc2ae3658b0",
+      "name": "검색 입력 정규화",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        60,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst traceId = typeof input.trace_id === 'string' ? input.trace_id.trim() : '';\nconst query = typeof input.payload?.query === 'string' ? input.payload.query.trim() : '';\nconst topic = input.payload?.filters?.topic === 'news' ? 'news' : 'general';\nconst topK = input.options?.top_k ?? 5;\nconst dryRun = input.options?.dry_run ?? false;\n\nlet error = null;\nif (!traceId || !query || !Number.isInteger(topK) || topK < 1 || typeof dryRun !== 'boolean') {\n  error = {code: 'VALIDATION_ERROR', message: 'trace_id, 검색어, 양의 정수 top_k, dry_run 형식을 확인해 주세요.', retryable: false};\n}\n\nreturn [{json: {\n  trace_id: traceId || null,\n  query,\n  topic,\n  max_results: Math.min(Number.isInteger(topK) ? topK : 5, 20),\n  dry_run: dryRun === true,\n  run_search: !error && !dryRun,\n  error,\n  started_at: Date.now(),\n}}];"
+      }
+    },
+    {
+      "id": "51129ef9-63af-4140-9c25-bdbf5ba822b6",
+      "name": "실제 검색 요청인가?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        300,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1757629a-bd8b-433c-90e9-474c29ed62ab",
+              "leftValue": "={{ $json.run_search }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "57f70983-79a0-47be-a0d9-1edbb1c051ce",
+      "name": "Tavily 웹 검색 요청",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        540,
+        -100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.tavily.com/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { query: $json.query, topic: $json.topic, search_depth: 'basic', max_results: $json.max_results, language: 'ko', include_published_date: $json.topic === 'news', include_answer: false, include_raw_content: false } }}",
+        "options": {
+          "timeout": 15000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "296bc974-ed47-43da-88bd-802cd1028e10",
+      "name": "Tavily 결과 공통 형식 변환",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const search = $('검색 입력 정규화').first().json;\nconst response = $input.first().json;\nconst status = Number(response.statusCode ?? response.error?.statusCode ?? 0);\nconst transportMessage = typeof response.error === 'string' ? response.error : response.error?.message ?? '';\nconst fault = (code, message, retryable = false) => ({code, message, retryable});\nconst finish = (results, error = null, warnings = []) => [{json: {\n  ok: !error,\n  trace_id: search.trace_id,\n  workflow_id: 'TAVILY-SEARCH',\n  data: !error || error.code === 'NO_RESULT' ? {query: search.query, topic: search.topic, results} : null,\n  warnings,\n  evidence: results.map(({title, url, published_at}) => ({title, url, published_at})),\n  error,\n  metrics: {duration_ms: Math.max(0, Date.now() - search.started_at)},\n}}];\n\nif (search.error) return finish([], search.error);\nif (search.dry_run) return finish([], null, ['dry_run 요청으로 실제 검색을 건너뛰었습니다.']);\nif (status === 401 || status === 403) return finish([], fault('UPSTREAM_AUTH_ERROR', 'Tavily 인증 정보를 확인해 주세요.'));\nif (status === 429 || status === 432 || status === 433) {\n  return finish([], fault('UPSTREAM_RATE_LIMIT', 'Tavily 호출 한도 또는 사용 크레딧을 확인해 주세요.', status === 429));\n}\nif (status === 408 || status === 504 || /timeout|timed out|ETIMEDOUT|ESOCKETTIMEDOUT/i.test(transportMessage)) {\n  return finish([], fault('UPSTREAM_TIMEOUT', 'Tavily 응답 시간이 초과됐어요.', true));\n}\nif (status >= 400 || response.error) {\n  return finish([], fault('MODULE_UNAVAILABLE', 'Tavily 검색 요청을 완료하지 못했어요.', status >= 500 || status === 0));\n}\nif (!Array.isArray(response.body?.results)) {\n  return finish([], fault('MODULE_UNAVAILABLE', 'Tavily 응답 형식을 확인할 수 없어요.', true));\n}\n\nconst sources = new Map();\nfor (const item of response.body.results) {\n  if (typeof item?.url !== 'string' || !/^https?:\\/\\/[^\\s]+$/i.test(item.url) || sources.has(item.url)) continue;\n  sources.set(item.url, {\n    title: String(item.title || item.url),\n    url: item.url,\n    content: String(item.content ?? '').slice(0, 1200),\n    score: typeof item.score === 'number' ? item.score : null,\n    published_at: item.published_date ?? null,\n  });\n  if (sources.size === search.max_results) break;\n}\nconst results = [...sources.values()];\nreturn results.length ? finish(results) : finish([], fault('NO_RESULT', '검색 결과가 없어요.'));"
+      }
+    }
+  ],
+  "connections": {
+    "Sub-workflow 입력 받기": {
+      "main": [
+        [
+          {
+            "node": "검색 입력 정규화",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "검색 입력 정규화": {
+      "main": [
+        [
+          {
+            "node": "실제 검색 요청인가?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "실제 검색 요청인가?": {
+      "main": [
+        [
+          {
+            "node": "Tavily 웹 검색 요청",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tavily 결과 공통 형식 변환",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tavily 웹 검색 요청": {
+      "main": [
+        [
+          {
+            "node": "Tavily 결과 공통 형식 변환",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
