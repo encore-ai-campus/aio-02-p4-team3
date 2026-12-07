@@ -339,7 +339,7 @@ BE1과 Tavily 웹 검색은 실제 검색·출처 반환·결과 없음 처리�
 | BE1 Execution ID | `1256` |
 | BE2 Execution ID | `1257` · 성공 · 1.098초 |
 | P4-03 Execution ID | `1258` · 성공 · 737ms |
-| 실행자 |  |
+| 실행자 | 백승주 |
 | 실행 일시 | 2026-12-07 14:39:55 KST |
 | trace_id | `trace-1796621995666-5e7747b68f3ff` |
 | request_id (P4-03 입력) | `request-1796621995666-bf82eedf8826b8` |

@@ -225,7 +225,7 @@ BE3 연동 전까지는 T-004와 T-005를 연계 필요 상태로 기록하고, 
 | BE1 Execution ID | `1256` |
 | BE2 Execution ID | `1257` · 성공 · 1.098초 |
 | P4-03 Execution ID | `1258` · 성공 · 737ms |
-| 실행자 |  |
+| 실행자 | 백승주 |
 | 실행 일시 | 2026-12-07 14:39:55 KST |
 | trace_id | `trace-1796621995666-5e7747b68f3ff` |
 | request_id (P4-03 입력) | `request-1796621995666-bf82eedf8826b8` |
