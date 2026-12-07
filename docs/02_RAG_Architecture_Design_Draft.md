@@ -6,7 +6,7 @@
 |---|---|
 | 프로젝트 | ConnectJob |
 | 산출물 번호 | 2번 |
-| 문서 버전 | v1.1 |
+| 문서 버전 | v1.3 |
 | 문서 상태 | 최종 RAG 설계서 |
 | 작성 기준일 | 2026-12-07 |
 | 기준 요구사항 | `docs/ConnectJob_PRD.md` |
@@ -37,8 +37,10 @@
 | 임베딩 | `text-embedding-3-small`을 공고 청크와 질의에 동일하게 적용 |
 | 저장 | 원본 `jobs` 조회 및 `job_chunks` 벡터 저장 구조 |
 | 검색 | Metadata 필터 + Vector Search 흐름 |
-| 현재 실행 확인 | Mock 정규화·청킹 구조 반영 |
-| 별도 연계 범위 | 임베딩 API, Supabase 적재, pgvector 검색 |
+| 현재 실행 확인 | BE3 검색 Tool 호출 및 교육용 Mock 공고 5건 반환 확인 |
+| 적재·벡터 경로 | HTML 정규화·청킹·OpenAI 임베딩·PostgreSQL Upsert 노드 구성 |
+
+현재 n8n 실행에서 BE3는 `workflow_id=BE3-AGENT`로 호출되었고, `job_recommendation.module_status=SEARCHED`, `jobs` 5건, `evidence` 5건을 반환했다. 검색 결과는 교육용 Mock 공고이며 실제 채용 여부와 무관하다.
 
 ## 2. RAG 아키텍처
 
@@ -260,13 +262,13 @@ flowchart TB
 | 차원 오류 건수 | 임베딩 차원 불일치 건수 |
 | 근거 반환율 | 추천 결과에 근거와 링크가 포함된 비율 |
 
-현재는 DB 레코드의 `body` 정리와 청킹 구조를 반영했으며, 임베딩·Supabase·pgvector 연계 후 위 지표를 산정한다.
+현재 BE3 검색 경로는 PostgreSQL의 `search_jobs`와 `job_chunks`를 기준으로 실행되며, 질의 임베딩과 Metadata 필터를 결합해 공고 단위 결과를 반환한다. 적재 경로에는 `text-embedding-3-small` 임베딩 생성과 `job_chunks` Upsert 노드가 구성되어 있다. 위 품질 지표는 실행 결과가 누적되면 동일한 응답 구조를 기준으로 산정한다.
 
 ## 10. 적용 범위 및 제한사항
 
 - `is_synthetic=true` 데이터는 교육용 구조 설명에 사용하며 실제 운영 공고와 구분한다.
-- 현재 저장소에서 확인된 범위는 `jobs` 조회, `body` 정리, Metadata 추출, 청킹 및 공통 응답 구조다.
-- 임베딩 API, Supabase 적재, pgvector 인덱스, Vector Search는 별도 연계 범위다.
+- 현재 확인된 범위는 `search_jobs`·`job_chunks` 조회, `body` 정리, Metadata 필터, 청킹, 임베딩 생성, PostgreSQL Upsert, Vector Search 및 공통 응답 구조다.
+- 임베딩 생성과 적재 실행은 n8n의 OpenAI·PostgreSQL Credential과 `vector(1536)` 스키마가 필요하다. Credential 값은 문서에 기록하지 않는다.
 - API Key, DB 비밀번호, Credential 값은 문서와 Workflow JSON에 기록하지 않는다.
 
 ## 부록 A. 관련 파일
