@@ -11,7 +11,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const input = $input.first()?.json ?? {};\nconst payload = input.payload ?? {};\nconst options = input.options ?? {};\nconst query = String(payload.query ?? '').trim();\nconst requestedOperation = String(payload.operation ?? '').trim();\nconst extractCompanyName = (value) => {\n  const normalized = String(value ?? '').replace(/\\s+/g, ' ').trim();\n  if (!normalized) return null;\n  const cleaned = normalized\n    .replace(/기업\\s*분석\\s*도구(?:를)?(?:\\s*(?:사용(?:해서|하여)?|통해|로))?/gi, ' ')\n    .replace(/(?:공식\\s*)?기업\\s*(?:기본\\s*)?정보(?:만)?/gi, ' ')\n    .replace(/(?:회사|기업)\\s*(?:정보|분석|조회|검색)?/gi, ' ')\n    .replace(/알려\\s*줘|알려\\s*주세요|조회(?:해)?\\s*줘|검색(?:해)?\\s*줘|확인(?:해)?\\s*줘|제공해\\s*줘|해주세요|해\\s*줘/gi, ' ')\n    .replace(/[?!.\\,\\\"“”‘’]/g, ' ')\n    .replace(/\\s+/g, ' ')\n    .trim();\n  return cleaned.replace(/^(?:에|의|을|를|만|좀)\\s+/, '').replace(/\\s+(?:에|의|을|를|만|좀)$/, '').trim() || null;\n};\nconst companyName = String(payload.company_name ?? '').trim() || extractCompanyName(query);\nconst operation = requestedOperation === 'company_links' || /뉴스|지도|주소/.test(query) ? 'company_links' : 'company_lookup';\n\nreturn [{\n  json: {\n    trace_id: input.trace_id ?? `trace-${Date.now()}`,\n    request_id: input.request_id ?? `request-${Date.now()}`,\n    source: input.source ?? 'BE1',\n    requested_at: input.requested_at ?? new Date().toISOString(),\n    session_id: input.session_id ?? null,\n    payload: {\n      query,\n      company_name: companyName,\n      company_id: payload.company_id ?? null,\n      operation: requestedOperation || 'search',\n      filters: payload.filters ?? {},\n      crno: String(payload.crno ?? '').trim(),\n      address: String(payload.address ?? '').trim()\n    },\n    options: { dry_run: options.dry_run ?? true, top_k: options.top_k ?? 5 },\n    workflow_id: 'BE2-AGENT',\n    operation\n  }\n}];"
+        "jsCode": "const input = $input.first()?.json ?? {};\nconst payload = input.payload ?? {};\nconst options = input.options ?? {};\nconst query = String(payload.query ?? '').trim();\nconst requestedOperation = String(payload.operation ?? '').trim();\nconst explicitOperation = ['company_lookup', 'company_links'].includes(requestedOperation) ? requestedOperation : null;\nconst extractCompanyName = (value) => {\n  const normalized = String(value ?? '').replace(/\\s+/g, ' ').trim();\n  if (!normalized) return null;\n  const cleaned = normalized\n    .replace(/기업\\s*분석\\s*도구(?:를)?(?:\\s*(?:사용(?:해서|하여)?|통해|로))?/gi, ' ')\n    .replace(/(?:공식\\s*)?기업\\s*(?:기본\\s*)?정보(?:만)?/gi, ' ')\n    .replace(/(?:회사|기업)\\s*(?:정보|분석|조회|검색)?/gi, ' ')\n    .replace(/알려\\s*줘|알려\\s*주세요|조회(?:해)?\\s*줘|검색(?:해)?\\s*줘|확인(?:해)?\\s*줘|제공해\\s*줘|해주세요|해\\s*줘/gi, ' ')\n    .replace(/[?!.\\,\\\"“”‘’]/g, ' ')\n    .replace(/\\s+/g, ' ')\n    .trim();\n  return cleaned.replace(/^(?:에|의|을|를|만|좀)\\s+/, '').replace(/\\s+(?:에|의|을|를|만|좀)$/, '').trim() || null;\n};\nconst companyName = String(payload.company_name ?? '').trim() || extractCompanyName(query);\nconst hasCompanyIdentifier = Boolean(companyName || payload.company_id || payload.crno);\nconst operation = explicitOperation ?? (/뉴스|지도|주소|위치|근처|지점|찾아/.test(query) ? 'company_links' : (/기업|회사|법인|사업자|대표|설립/.test(query) || hasCompanyIdentifier) ? 'company_lookup' : 'unsupported');\n\nreturn [{\n  json: {\n    trace_id: input.trace_id ?? `trace-${Date.now()}`,\n    request_id: input.request_id ?? `request-${Date.now()}`,\n    source: input.source ?? 'BE1',\n    requested_at: input.requested_at ?? new Date().toISOString(),\n    session_id: input.session_id ?? null,\n    payload: {\n      query,\n      company_name: companyName,\n      company_id: payload.company_id ?? null,\n      operation: requestedOperation || 'search',\n      filters: payload.filters ?? {},\n      crno: String(payload.crno ?? '').trim(),\n      address: String(payload.address ?? '').trim()\n    },\n    options: { dry_run: options.dry_run ?? true, top_k: options.top_k ?? 5 },\n    workflow_id: 'BE2-AGENT',\n    operation\n  }\n}];"
       },
       "id": "be2-normalize",
       "name": "입력 정규화 및 요청 유형 확인",
@@ -70,6 +70,38 @@
     },
     {
       "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [
+            {
+              "id": "be2-links-condition",
+              "leftValue": "={{ $json.operation }}",
+              "rightValue": "company_links",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "be2-links-if",
+      "name": "뉴스·지도 요청인가?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [-120, 120]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json ?? {};\nconst message = '현재 기업 기본정보와 뉴스·지도 검색만 지원합니다.';\nreturn [{ json: { ...input, module_status: 'UNSUPPORTED', ok: false, data: null, warnings: [message], evidence: [], error: { code: 'UNSUPPORTED_OPERATION', message, retryable: false } } }];"
+      },
+      "id": "be2-unsupported",
+      "name": "지원 범위 안내",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [100, 300]
+    },
+    {
+      "parameters": {
         "workflowId": { "__rl": true, "mode": "list", "value": "JyG5P1Rw5ZoDTTIe", "cachedResultUrl": "/workflow/JyG5P1Rw5ZoDTTIe", "cachedResultName": "P4-04 뉴스·지도 검색 링크 생성" },
         "workflowInputs": {
           "mappingMode": "defineBelow",
@@ -97,7 +129,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const input = $('입력 정규화 및 요청 유형 확인').first()?.json ?? {};\nconst result = $input.first()?.json ?? {};\nconst hasResult = result.ok !== false && result.module_status !== 'NO_RESULT';\nreturn [{\n  json: {\n    ok: hasResult,\n    trace_id: input.trace_id ?? null,\n    request_id: input.request_id ?? null,\n    workflow_id: 'BE2-AGENT',\n    operation: input.operation ?? null,\n    data: result.data ?? null,\n    warnings: result.warnings ?? (result.module_status === 'PLACEHOLDER' ? ['BE2 뼈대입니다. 실제 DB 조회와 결과 매핑을 연결해야 합니다.'] : []),\n    evidence: result.evidence ?? (result.data?.source ? [{ source: result.data.source }] : []),\n    error: hasResult ? null : (result.error ?? { code: 'NO_RESULT', message: result.data?.message ?? '결과가 없습니다.', retryable: false }),\n    metrics: { ...(result.metrics ?? {}), duration_ms: result.metrics?.duration_ms ?? 0 }\n  }\n}];"
+        "jsCode": "const input = $('입력 정규화 및 요청 유형 확인').first()?.json ?? {};\nconst result = $input.first()?.json ?? {};\nconst hasResult = result.ok !== false && !['NO_RESULT', 'UNSUPPORTED'].includes(result.module_status);\nreturn [{\n  json: {\n    ok: hasResult,\n    trace_id: input.trace_id ?? null,\n    request_id: input.request_id ?? null,\n    workflow_id: 'BE2-AGENT',\n    operation: input.operation ?? null,\n    data: result.data ?? null,\n    warnings: result.warnings ?? (result.module_status === 'PLACEHOLDER' ? ['BE2 뼈대입니다. 실제 DB 조회와 결과 매핑을 연결해야 합니다.'] : []),\n    evidence: result.evidence ?? (result.data?.source ? [{ source: result.data.source }] : []),\n    error: hasResult ? null : (result.error ?? { code: result.module_status === 'UNSUPPORTED' ? 'UNSUPPORTED_OPERATION' : 'NO_RESULT', message: result.data?.message ?? '결과가 없습니다.', retryable: false }),\n    metrics: { ...(result.metrics ?? {}), duration_ms: result.metrics?.duration_ms ?? 0 }\n  }\n}];"
       },
       "id": "be2-common-response",
       "name": "BE2 공통 응답 만들기",
@@ -120,7 +152,7 @@
     },
     {
       "parameters": {
-        "content": "## 입력 계약\n\nBE1과 동일한 공통 JSON 구조를 사용합니다.\n\n```json\n{\n  \"trace_id\": \"trace-...\",\n  \"request_id\": \"request-...\",\n  \"source\": \"manual\",\n  \"requested_at\": \"ISO-8601\",\n  \"session_id\": \"session-...\",\n  \"payload\": {\n    \"query\": \"사용자 질의\",\n    \"company_name\": null,\n    \"company_id\": null,\n    \"operation\": \"search\",\n    \"filters\": {}\n  },\n  \"options\": {\n    \"dry_run\": true,\n    \"top_k\": 5\n  }\n}\n```\n\nBE2 내부에서는 질의에 `뉴스·지도·주소`가 포함되면 `company_links`, 그 외에는 `company_lookup`으로 분기합니다. `crno`와 `address`는 BE2 조회를 위한 선택 필드로 payload에 추가할 수 있습니다.",
+        "content": "## 입력 계약\n\nBE1과 동일한 공통 JSON 구조를 사용합니다.\n\n```json\n{\n  \"trace_id\": \"trace-...\",\n  \"request_id\": \"request-...\",\n  \"source\": \"manual\",\n  \"requested_at\": \"ISO-8601\",\n  \"session_id\": \"session-...\",\n  \"payload\": {\n    \"query\": \"사용자 질의\",\n    \"company_name\": null,\n    \"company_id\": null,\n    \"operation\": \"search\",\n    \"filters\": {}\n  },\n  \"options\": {\n    \"dry_run\": true,\n    \"top_k\": 5\n  }\n}\n```\n\nBE2 내부 분기:\n- 기업정보 요청 → `company_lookup`\n- 뉴스·지도·위치 요청 → `company_links`\n- 그 외 요청 → `지원 범위 안내`\n\n`crno`와 `address`는 BE2 조회를 위한 선택 필드로 payload에 추가할 수 있습니다.",
         "height": 420,
         "width": 480,
         "color": 3
@@ -194,13 +226,22 @@
     "기업 기본정보 요청인가?": {
       "main": [
         [{ "node": "P4-03 기업 기본정보 조회 실행", "type": "main", "index": 0 }],
-        [{ "node": "P4-04 뉴스·지도 링크 실행", "type": "main", "index": 0 }]
+        [{ "node": "뉴스·지도 요청인가?", "type": "main", "index": 0 }]
       ]
     },
     "P4-03 기업 기본정보 조회 실행": {
       "main": [[{ "node": "BE2 공통 응답 만들기", "type": "main", "index": 0 }]]
     },
+    "뉴스·지도 요청인가?": {
+      "main": [
+        [{ "node": "P4-04 뉴스·지도 링크 실행", "type": "main", "index": 0 }],
+        [{ "node": "지원 범위 안내", "type": "main", "index": 0 }]
+      ]
+    },
     "P4-04 뉴스·지도 링크 실행": {
+      "main": [[{ "node": "BE2 공통 응답 만들기", "type": "main", "index": 0 }]]
+    },
+    "지원 범위 안내": {
       "main": [[{ "node": "BE2 공통 응답 만들기", "type": "main", "index": 0 }]]
     }
   },
