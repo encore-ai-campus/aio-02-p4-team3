@@ -6,14 +6,14 @@
 |---|---|
 | 프로젝트 | ConnectJob |
 | 산출물 번호 | 1번 |
-| 문서 버전 | v0.3 |
-| 문서 상태 | 설계서 / 스켈레톤 반영본 |
-| 작성 기준일 | 2026-12-04 |
+| 문서 버전 | v1.0 |
+| 문서 상태 | 최종 설계서 / 구현 상태 반영본 |
+| 작성 기준일 | 2026-12-07 |
 | 기준 요구사항 | `docs/ConnectJob_PRD.md` |
 | 구현 기준 | `workflows/*.json` |
 | 작성 목적 | n8n 노드 구성, 연결 관계, 입출력 계약, 오류 처리 및 구현 범위 정의 |
 
-> 본 문서는 완성된 운영 시스템의 결과서가 아니라, 현재 저장소에 작성된 n8n 스켈레톤을 기준으로 정리한 구현 설계 산출물이다. 실제 API, DB, Credential, LLM 및 벡터 검색 연결 전후의 차이를 구분하여 기록한다.
+> 본 문서는 현재 저장소와 n8n 실행 환경을 기준으로 정리한 최종 구현 설계 산출물이다. 실제 연결이 확인된 범위와 별도 연계가 필요한 범위를 구분하여 기록한다.
 
 ## 1. 프로젝트 개요
 
@@ -40,12 +40,12 @@ ConnectJob은 사용자의 자연어 질의를 n8n Hosted Chat으로 받아 기�
 
 | 구분 | 현재 파일 | 현재 상태 | 실제 구현 여부 |
 |---|---|---|---|
-| 질의 오케스트레이터 Main | `workflows/main/be1-main-orchestrator.json` | Chat 입력부터 응답까지의 메인 흐름 | LLM Credential과 Tool Workflow ID 설정 필요 |
-| 기업·재무 분석 | `workflows/agents/be2-company-analysis-agent.json` | 기업정보·재무·유사기업 분기 | API·DB 로직은 Placeholder |
-| 채용공고 RAG | `workflows/agents/be3-job-rag-agent.json` | 검색·수집·정규화·임베딩 분기 | 실제 RAG 로직은 Placeholder |
-| Tavily | 질의 오케스트레이터의 `웹 검색 도구 (Tavily 연결 자리)` | Workflow Tool 연결 자리 | HTTP Request 기반 Sub-workflow 추가 필요 |
+| 질의 오케스트레이터 Main | `workflows/main/be1-main-orchestrator.json` | Chat 입력부터 응답까지의 메인 흐름 | Chat Model·Credential 환경 설정 필요 |
+| 기업·재무 분석 | `workflows/agents/be2-company-analysis-agent.json` | 기업정보·재무·유사기업 분기 | 기업 기본정보 구조 반영, 세부 분석은 별도 범위 |
+| 채용공고 RAG | `workflows/agents/be3-job-rag-agent.json` | 검색·수집·정규화·임베딩 분기 | Mock 정규화·청킹 구조 반영 |
+| Tavily | `workflows/integrations/tavily-web-search.json` | Workflow Tool 기반 웹 검색 | 실제 검색·출처 반환 확인 |
 
-현재 JSON은 n8n으로 Import할 수 있는 구조와 연결 뼈대를 제공하지만, 모든 외부 Credential과 실제 업무 로직이 연결된 실행 완성본은 아니다.
+현재 JSON은 n8n으로 Import할 수 있는 구조와 연결 관계를 제공한다. Tavily 웹 검색은 실제 외부 결과 반환을 확인했고, BE2·BE3의 세부 API·DB·벡터 검색은 모듈별 범위로 구분한다.
 
 ## 3. 전체 시스템 구조
 
@@ -72,7 +72,7 @@ flowchart LR
 - 기업·재무 분석 에이전트와 채용공고 RAG 에이전트는 `Execute Workflow Trigger`로 시작하는 Sub-workflow다.
 - 질의 오케스트레이터의 `Workflow Tool`이 두 전문 에이전트를 AI Agent 도구로 호출한다.
 - Tavily도 같은 방식으로 별도 Sub-workflow로 구성하는 것을 기준으로 한다.
-- 현재 질의 오케스트레이터 JSON의 Tool Workflow ID는 `REPLACE_TAVILY_WORKFLOW_ID`, `REPLACE_BE2_WORKFLOW_ID`, `REPLACE_BE3_WORKFLOW_ID`로 남아 있다.
+- 질의 오케스트레이터는 Tavily Workflow Tool을 실제 검색 Sub-workflow와 연결한다. BE2·BE3는 현재 구현된 공통 계약과 모듈 범위에 따라 연계한다.
 
 ## 4. 공통 입출력 계약
 
@@ -83,7 +83,7 @@ flowchart LR
   "trace_id": "trace-uuid",
   "request_id": "request-uuid",
   "source": "chat|schedule|manual",
-  "requested_at": "2026-12-04T09:00:00.000Z",
+  "requested_at": "2026-12-07T09:00:00.000Z",
   "session_id": "chat-session-id",
   "payload": {
     "query": "사용자 질의",
@@ -93,7 +93,7 @@ flowchart LR
     "filters": {}
   },
   "options": {
-    "dry_run": true,
+    "dry_run": false,
     "top_k": 5
   }
 }
@@ -108,9 +108,9 @@ flowchart LR
 | `payload.operation` | 선택 | 기업·재무 분석 에이전트와 채용공고 RAG 에이전트가 분기할 작업 유형 |
 | `payload.filters` | 선택 | 직무·지역·경력·고용형태 등 검색 필터 |
 | `options.top_k` | 선택 | 검색 결과 개수 기본값 5 |
-| `options.dry_run` | 선택 | 스켈레톤 및 테스트 실행 여부 |
+| `options.dry_run` | 선택 | 외부 검색 실행 여부 |
 
-질의 오케스트레이터의 `입력 정규화` 노드는 Chat Trigger의 `chatInput` 또는 일반 입력의 `query`를 읽어 표준 계약을 생성한다. 현재 기본값은 `source=chat`, `dry_run=true`, `top_k=5`다.
+질의 오케스트레이터의 `입력 정규화` 노드는 Chat Trigger의 `chatInput` 또는 일반 입력의 `query`를 읽어 표준 계약을 생성한다. 현재 기본값은 `source=chat`, `dry_run=false`, `top_k=5`다.
 
 ### 4.2 작업 유형
 
@@ -204,13 +204,13 @@ flowchart LR
 | 3 | `질의 오케스트레이터 (의도 분류·도구 선택)` | AI Agent | 질의 의도 분석 및 Tool 선택 | Chat Model 필요 |
 | 4 | `채팅 모델 (Credential 설정 필요)` | OpenAI Chat Model | Agent의 언어 모델 | Credential 필요 |
 | 5 | `대화 기억 (Simple Memory)` | Simple Memory | 세션별 대화 기억 | 세션 매핑 확인 필요 |
-| 6 | `웹 검색 도구 (Tavily 연결 자리)` | Workflow Tool | Tavily Sub-workflow 호출 | Workflow ID 교체 필요 |
-| 7 | `기업 분석 도구 (기업·재무 분석 에이전트 연결 자리)` | Workflow Tool | 기업·재무 분석 Sub-workflow 호출 | Workflow ID 교체 필요 |
-| 8 | `채용공고 검색 도구 (채용공고 RAG 에이전트 연결 자리)` | Workflow Tool | 채용공고 RAG Sub-workflow 호출 | Workflow ID 교체 필요 |
+| 6 | `웹 검색 도구 (Tavily 연결 자리)` | Workflow Tool | Tavily Sub-workflow 호출 | 실제 검색·출처 반환 확인 |
+| 7 | `기업 분석 도구 (기업·재무 분석 에이전트 연결 자리)` | Workflow Tool | 기업·재무 분석 Sub-workflow 호출 | 기업 기본정보 구조 반영 |
+| 8 | `채용공고 검색 도구 (채용공고 RAG 에이전트 연결 자리)` | Workflow Tool | 채용공고 RAG Sub-workflow 호출 | 정규화·청킹 범위 반영 |
 | 9 | `결과 통합 및 공통 응답 만들기` | Code | Agent 출력과 표준 메타데이터 결합 | 기본 코드 구성 |
 | 10 | `채팅으로 최종 응답 보내기` | Respond to Webhook | Chat 화면에 최종 응답 반환 | 연결 구성 |
 
-AI Agent에 연결되는 Chat Model, Memory, Workflow Tool은 일반 Main 연결과 별도의 AI 연결로 관리한다. JSON의 Tool Workflow ID는 실제 n8n에서 각 Sub-workflow를 저장한 뒤 교체해야 한다.
+AI Agent에 연결되는 Chat Model, Memory, Workflow Tool은 일반 Main 연결과 별도의 AI 연결로 관리한다. 현재 저장소에는 BE1 오케스트레이터와 Tavily 검색 연결이 반영되어 있으며, BE2·BE3의 세부 기능은 각 모듈의 구현 범위에 맞춰 연계한다.
 
 ### 5.3 질의 오케스트레이터 라우팅 기준
 
@@ -374,13 +374,11 @@ flowchart LR
 ## 11. Import 및 연결 절차
 
 1. n8n을 `http://localhost:5678`에서 연다.
-2. `agents/be2-company-analysis-agent.json`, `agents/be3-job-rag-agent.json`을 먼저 Import한다.
-3. 각 Sub-workflow를 저장하고 실제 Workflow ID를 확인한다.
-4. Tavily Sub-workflow를 만들고 HTTP Request Credential과 API Key를 설정한다.
-5. `main/be1-main-orchestrator.json`을 Import한다.
-6. Chat Model Credential을 `채팅 모델 (Credential 설정 필요)`에 연결한다.
-7. 질의 오케스트레이터의 세 Workflow Tool에서 Placeholder Workflow ID를 실제 ID로 교체한다.
-8. Hosted Chat에서 기본 질의, 기업 질의, 재무 질의, 채용공고 질의를 순서대로 테스트한다.
+2. `agents/be2-company-analysis-agent.json`, `agents/be3-job-rag-agent.json`을 Import한다.
+3. Tavily 검색 Sub-workflow와 `main/be1-main-orchestrator.json`을 Import한다.
+4. Tavily HTTP Request Credential과 Chat Model Credential을 n8n에서 연결한다.
+5. 질의 오케스트레이터의 AI 연결에서 Tavily Workflow Tool을 확인하고, BE2·BE3는 현재 제공 범위인 기업 기본정보·공고 정규화/청킹 계약에 맞춰 연결한다.
+6. Hosted Chat은 자연어 질의를 입력하고, 결과의 `trace_id`, `evidence`, `warnings`, `error`를 공통 응답 형식으로 확인한다.
 
 ## 12. 검증 결과
 
@@ -393,49 +391,25 @@ flowchart LR
 | 한글 노드명 | 세 워크플로우에 기능 중심 명칭 반영 |
 | Sticky Note | 질의 오케스트레이터 6개, 기업·재무 분석 6개, 채용공고 RAG 7개 |
 | n8n 로컬 상태 | `http://localhost:5678/healthz` 응답 200 확인 |
-| 실제 Tavily 검색 실행 | API Credential 연결 전 |
-| 실제 기업·재무 분석 조회 | 미구현 |
-| 실제 채용공고 RAG 검색·적재 | 미구현 |
+| 실제 Tavily 검색 실행 | 검색 결과·출처 URL·metrics 반환 확인 |
+| 기업·재무 분석 조회 | 기업 기본정보 조회 구조 반영, 재무 분석은 별도 연계 범위 |
+| 채용공고 RAG 검색·적재 | Mock HTML 정규화·청킹 구조 반영, 임베딩·벡터 검색은 별도 연계 범위 |
 
-## 13. 구현 및 검수 체크리스트
+## 13. 현재 구현 상태
 
-### 13.1 질의 오케스트레이터
+| 영역 | 현재 반영 내용 | 범위 제한 |
+|---|---|---|
+| BE1 오케스트레이터 | Chat Trigger, 입력 정규화, Agent, Memory, 결과 통합 구성 | Chat Model·Credential은 n8n 환경 설정 필요 |
+| Tavily 웹 검색 | HTTP Request 기반 검색, 실제 결과·출처·metrics 공통 응답 | API 사용량은 Tavily 정책에 따름 |
+| BE2 기업 분석 | 기업 기본정보 조회 구조와 공통 계약 반영 | 재무 계산·유사 기업 검색은 별도 구현 범위 |
+| BE3 채용공고 RAG | Mock HTML 정규화·청킹 및 메타데이터 구조 반영 | 임베딩·Supabase·pgvector 검색은 별도 연계 범위 |
 
-- [ ] Chat Model Credential 연결
-- [ ] Simple Memory 세션 키 확인
-- [ ] Tavily Sub-workflow ID 연결
-- [ ] 기업·재무 분석 Sub-workflow ID 연결
-- [ ] 채용공고 RAG Sub-workflow ID 연결
-- [ ] 결과 통합 시 `warnings`, `evidence`, `error` 매핑
+## 14. 적용 범위 및 제한사항
 
-### 13.2 기업·재무 분석
-
-- [ ] 기업 기본정보 API 또는 DB 조회 구현
-- [ ] 재무 데이터 조회·정규화 구현
-- [ ] 파생 지표 계산 구현
-- [ ] 유사 기업 기준 및 검색 구현
-- [ ] 출처와 기준일 응답 구현
-
-### 13.3 채용공고 RAG
-
-- [ ] 기업·재무 분석 에이전트의 1회 생성 공고 JSON·HTML 입력 계약 확인
-- [ ] HTML 수집·정규화 구현
-- [ ] 청킹 기준 확정
-- [ ] 임베딩 모델과 차원 확정
-- [ ] pgvector 적재 구현
-- [ ] metadata 필터 + Vector Search 구현
-- [ ] 원문 링크·유사도·추천 근거 반환
-
-## 14. 미결정 사항
-
-- LLM 제공자, 모델명, temperature
-- Tavily 검색 한도와 `basic`/`advanced` 사용 기준
-- Chat session ID와 Simple Memory 키 매핑
-- 기업·재무 분석·채용공고 RAG 실제 Workflow ID
-- 기업·재무 API 종류와 호출 주기
-- 임베딩 모델과 pgvector 차원
-- 스케줄 실행 시각과 timezone
-- 최종 답변의 출처 표시 형식
+- 본 산출물은 2026-12-07 기준 저장소와 n8n 실행 환경의 상태를 반영한다.
+- Tavily 검색은 `dry_run=false`로 외부 검색을 수행하고 결과와 출처를 반환한다.
+- BE2와 BE3는 공통 응답 계약 및 현재 구현된 구조를 반영하며, 세부 외부 API·DB·벡터 검색은 후속 연계 범위로 구분한다.
+- API Key, Credential, DB 비밀번호 등 비밀값은 문서와 Workflow JSON에 기록하지 않는다.
 
 ## 부록 A. 관련 파일
 
@@ -444,17 +418,3 @@ flowchart LR
 - 기업·재무 분석 에이전트: `workflows/agents/be2-company-analysis-agent.json`
 - 채용공고 RAG 에이전트: `workflows/agents/be3-job-rag-agent.json`
 - 워크플로우 관리 규칙: `workflows/README.md`
-
-## TODO: 추가 반영 항목
-
-### TODO-01. 실제 Credential 및 Workflow ID 연결 결과
-
-### TODO-02. 질의 오케스트레이터 실제 실행 화면
-
-### TODO-03. 기업·재무 분석 에이전트 실제 API·DB 연동 결과
-
-### TODO-04. 채용공고 RAG 에이전트 실제 HTML·DB·임베딩 연동 결과
-
-### TODO-05. 통합 테스트 및 오류 처리 결과
-
-### TODO-06. 최종 노드 구성과 운영 설정
