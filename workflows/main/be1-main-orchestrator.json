@@ -26,7 +26,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const input = $input.first()?.json ?? {};\nconst query = String(input.chatInput ?? input.query ?? '').trim();\nconst makeId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;\nconst extractCompanyName = (value) => {\n  const normalized = String(value ?? '').replace(/\\s+/g, ' ').trim();\n  if (!normalized) return null;\n  const cleaned = normalized\n    .replace(/기업\\s*분석\\s*도구(?:를)?(?:\\s*(?:사용(?:해서|하여)?|통해|로))?/gi, ' ')\n    .replace(/(?:공식\\s*)?기업\\s*(?:기본\\s*)?정보(?:만)?/gi, ' ')\n    .replace(/(?:회사|기업)\\s*(?:정보|분석|조회|검색)?/gi, ' ')\n    .replace(/알려\\s*줘|알려\\s*주세요|조회(?:해)?\\s*줘|검색(?:해)?\\s*줘|확인(?:해)?\\s*줘|제공해\\s*줘|해주세요|해\\s*줘/gi, ' ')\n    .replace(/[?!.\\,\\\"“”‘’]/g, ' ')\n    .replace(/\\s+/g, ' ')\n    .trim();\n  return cleaned.replace(/^(?:에|의|을|를|만|좀)\\s+/, '').replace(/\\s+(?:에|의|을|를|만|좀)$/, '').trim() || null;\n};\nconst companyName = extractCompanyName(query);\n\nreturn [{\n  json: {\n    trace_id: makeId('trace'),\n    request_id: makeId('request'),\n    source: 'chat',\n    requested_at: new Date().toISOString(),\n    session_id: input.sessionId ?? null,\n    payload: {\n      query,\n      operation: 'search',\n      company_name: companyName,\n      company_id: null,\n      filters: {}\n    },\n    options: {\n      dry_run: true,\n      top_k: 5\n    }\n  }\n}];"
+        "jsCode": "const input = $input.first()?.json ?? {};\nconst query = String(input.chatInput ?? input.query ?? '').trim();\nconst makeId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;\nconst extractCompanyName = (value) => {\n  const normalized = String(value ?? '').replace(/\\s+/g, ' ').trim();\n  if (!normalized) return null;\n  const cleaned = normalized\n    .replace(/기업\\s*분석\\s*도구(?:를)?(?:\\s*(?:사용(?:해서|하여)?|통해|로))?/gi, ' ')\n    .replace(/(?:공식\\s*)?기업\\s*(?:기본\\s*)?정보(?:만)?/gi, ' ')\n    .replace(/(?:회사|기업)\\s*(?:정보|분석|조회|검색)?/gi, ' ')\n    .replace(/알려\\s*줘|알려\\s*주세요|조회(?:해)?\\s*줘|검색(?:해)?\\s*줘|확인(?:해)?\\s*줘|제공해\\s*줘|해주세요|해\\s*줘/gi, ' ')\n    .replace(/[?!.\\,\\\"“”‘’]/g, ' ')\n    .replace(/\\s+/g, ' ')\n    .trim();\n  return cleaned.replace(/^(?:에|의|을|를|만|좀)\\s+/, '').replace(/\\s+(?:에|의|을|를|만|좀)$/, '').trim() || null;\n};\nconst companyName = extractCompanyName(query);\n\nreturn [{\n  json: {\n    trace_id: makeId('trace'),\n    request_id: makeId('request'),\n    source: 'chat',\n    requested_at: new Date().toISOString(),\n    session_id: input.sessionId ?? null,\n    payload: {\n      query,\n      operation: 'search',\n      company_name: companyName,\n      company_id: null,\n      filters: {}\n    },\n    options: {\n      dry_run: false,\n      top_k: 5\n    }\n  }\n}];"
       },
       "id": "f3fd28c1-71c5-45fa-b867-97ce652ce632",
       "name": "입력 정규화",
@@ -101,9 +101,9 @@
         "description": "기업 기본정보와 뉴스 검색을 실제로 실행합니다. 반환된 출처와 게시일을 근거로 답변하세요.",
         "workflowId": {
           "__rl": true,
-          "value": "2c2mBfb3RmbRbnKP",
-          "mode": "list",
-          "cachedResultUrl": "/workflow/2c2mBfb3RmbRbnKP",
+          "value": "aakUszQwZu31wZY9",
+          "mode": "id",
+          "cachedResultUrl": "/workflow/aakUszQwZu31wZY9",
           "cachedResultName": "ConnectJob · Tavily 검색"
         },
         "workflowInputs": {
@@ -203,7 +203,7 @@
         "workflowId": {
           "__rl": true,
           "value": "yB9FXzlz1BIUCJWc",
-          "mode": "list",
+          "mode": "id",
           "cachedResultUrl": "/workflow/yB9FXzlz1BIUCJWc",
           "cachedResultName": "BE2 기업 분석 Sub-workflow (재무 제외 뼈대)"
         },
@@ -240,7 +240,7 @@
         1264,
         848
       ],
-      "disabled": true
+      "disabled": false
     },
     {
       "parameters": {
@@ -261,7 +261,7 @@
         1488,
         848
       ],
-      "disabled": true
+      "disabled": false
     },
     {
       "parameters": {
