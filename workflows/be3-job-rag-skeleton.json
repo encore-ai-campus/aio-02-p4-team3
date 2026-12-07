@@ -252,7 +252,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const rows = $input.all().map(item => item.json?.job ?? item.json ?? {});\n\nconst jobs = rows.map(row => ({\n  ...row,\n  job_id: row.job_id ?? row.id ?? row.external_id,\n  company_id: row.company_id ?? null,\n  company_name: row.company_name ?? row.company ?? row.employer_name,\n  title: row.title ?? row.job_title,\n  role: row.role ?? row.job_role,\n  experience_level: row.experience_level ?? row.experience,\n  region: row.region ?? row.location,\n  employment_type: row.employment_type ?? row.employment,\n  status: row.status ?? row.job_status,\n  posted_at: row.posted_at ?? row.published_at,\n  deadline: row.deadline ?? row.expires_at,\n  source_url: row.source_url ?? row.url,\n  is_mock: row.is_mock,\n  content: row.content ?? row.description ?? row.body ?? row.raw_text ?? '',\n  html: row.html ?? row.source_html ?? row.raw_html ?? ''\n}));\n\nconst now = Date.now();\nreturn [{\n  json: {\n    trace_id: 'trace-pg-' + now,\n    request_id: 'request-pg-' + now,\n    source: 'manual',\n    requested_at: new Date().toISOString(),\n    payload: { operation: 'ingest', filters: {}, jobs },\n    options: {\n      dry_run: true,\n      chunk_size_chars: 500,\n      chunk_overlap_chars: 80\n    }\n  }\n}];"
+        "jsCode": "const rows = $input.all().map(item => item.json?.job ?? item.json ?? {});\n\nconst jobs = rows.map(row => ({\n  ...row,\n  job_id: row.job_id ?? row.id ?? row.external_id,\n  company_id: row.company_id ?? null,\n  company_name: row.company_name ?? row.company ?? row.employer_name,\n  title: row.title ?? row.job_title,\n  role: row.role ?? row.job_role,\n  experience_level: row.experience_level ?? row.experience,\n  region: row.region ?? row.location,\n  employment_type: row.employment_type ?? row.employment,\n  status: row.status ?? row.job_status,\n  posted_at: row.posted_at ?? row.published_at,\n  deadline: row.deadline ?? row.expires_at,\n  source_url: row.source_url ?? row.url,\n  is_mock: row.is_mock,\n  content: row.content ?? row.description ?? row.body ?? row.raw_text ?? '',\n  html: row.html ?? row.source_html ?? row.raw_html ?? ''\n}));\n\nconst now = Date.now();\nreturn [{\n  json: {\n    trace_id: 'trace-pg-' + now,\n    request_id: 'request-pg-' + now,\n    source: 'manual',\n    requested_at: new Date().toISOString(),\n    payload: { operation: 'ingest', filters: {}, jobs },\n    options: {\n      dry_run: false,\n      chunk_size_chars: 500,\n      chunk_overlap_chars: 80\n    }\n  }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -301,7 +301,7 @@
     },
     {
       "parameters": {
-        "content": "## PostgreSQL Select 테스트 경로\\n\\n`Execute workflow → PostgreSQL Select search_jobs → Code 어댑터 → 입력 정규화 → 청킹` 순서로 실행합니다.\\n\\nPostgres Credential은 가져온 워크플로우에서 직접 선택하세요. 설정은 화면 예시와 같이 `Operation: Select`, `Schema: public`, `Table: search_jobs`, `Return All: 끔`, `Limit: 50`입니다. Select Rows 조건은 비워 두어 테이블의 첫 50개 행을 읽습니다.\\n\\n어댑터는 결과 행들을 `payload.jobs` 배열로 모아 기존 BE3 입력 형식에 연결합니다. `search_jobs`의 본문/HTML 컬럼이 BE3가 읽는 `content`, `description`, `body`, `raw_text`, `html`, `source_html`, `raw_html` 중 하나인지 확인하세요. 그 외 이름이면 어댑터 매핑을 수정해야 합니다.\\n\\n기존 BE3 검증은 교육용 데이터(`is_mock: true`)를 요구하고, 현재 `dry_run: true`라 DB에 쓰지 않습니다.",
+        "content": "## PostgreSQL 테스트 및 저장 경로\n\n`수동 실행 → PostgreSQL Select search_jobs → Code 어댑터 → 정규화 → 청킹 → 저장 행 분리 → PostgreSQL Upsert job_chunks` 순서로 동작합니다.\n\nPostgres Credential은 가져온 워크플로우에서 Select와 Upsert 노드 각각 선택하세요. 청크 ID를 기준으로 Upsert하므로 같은 청크를 재실행해도 중복 행을 만들지 않습니다.\n\nDB 스키마 기준 필드: `chunk_id`, `job_id`, `chunk_index`, `content`, `embedding`, `embedding_model`, `embedding_dim`, `content_hash`, `created_at`. `content_hash`에는 청크 해시를 넣습니다.\n\n현재 임베딩은 아직 PENDING이라 `embedding`, `embedding_model`, `embedding_dim` 값이 null입니다. 테이블에서 이 컬럼들을 NOT NULL로 만들었다면 저장이 실패하므로, 임베딩 모델을 연결하거나 개발 검증 동안 해당 컬럼을 nullable로 두어야 합니다. 실제 실행은 DB에 행을 씁니다.",
         "height": 360,
         "width": 430,
         "color": 5
@@ -312,6 +312,67 @@
       "typeVersion": 1,
       "position": [
         5630,
+        2208
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const result = $input.first()?.json ?? {};\nif (result.ok !== true) {\n  throw new Error(result.error?.message ?? '청킹 결과가 성공 상태가 아니어서 DB 저장을 중단했습니다.');\n}\nconst chunks = result.data?.chunks;\nif (!Array.isArray(chunks) || chunks.length === 0) {\n  throw new Error('저장할 청크가 없습니다.');\n}\nconst createdAt = new Date().toISOString();\nreturn chunks.map(chunk => ({\n  json: {\n    chunk_id: chunk.chunk_id,\n    job_id: chunk.job_id,\n    chunk_index: chunk.chunk_index,\n    content: chunk.content,\n    embedding: chunk.embedding ?? null,\n    embedding_model: chunk.embedding_model ?? null,\n    embedding_dim: chunk.embedding_dim ?? null,\n    content_hash: chunk.chunk_hash ?? chunk.content_hash,\n    created_at: createdAt\n  }\n}));"
+      },
+      "id": "501dd2f6-6731-47a2-9b8c-5e8c992ad196",
+      "name": "청크 DB 저장 행 만들기",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5376,
+        2208
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "database",
+        "operation": "upsert",
+        "schema": {
+          "__rl": true,
+          "value": "public",
+          "mode": "list",
+          "cachedResultName": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "job_chunks",
+          "mode": "list",
+          "cachedResultName": "job_chunks"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": null,
+          "matchingColumns": [
+            "chunk_id"
+          ],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "b45f6cb7-bd14-4542-a65b-6ca82e8a198c",
+      "name": "PostgreSQL Upsert job_chunks",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        5616,
+        2208
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const base = $('청킹·임베딩·벡터 적재 로직 자리').first()?.json ?? {};\nconst savedRows = $input.all();\nconst priorWarnings = Array.isArray(base.warnings) ? [...base.warnings] : [];\nif (base.data?.embedding_status === 'PENDING_MODEL') {\n  priorWarnings.push('청크 본문은 저장했지만 임베딩은 아직 생성되지 않아 embedding, embedding_model, embedding_dim은 비어 있습니다.');\n}\nreturn [{\n  json: {\n    ...base,\n    module_status: 'STORED',\n    ingest_stage: 'stored',\n    data: {\n      ...(base.data ?? {}),\n      storage_status: 'UPSERTED',\n      stored_chunks: savedRows.length\n    },\n    warnings: priorWarnings,\n    error: null\n  }\n}];"
+      },
+      "id": "507f4fd9-3148-4018-b16d-b4e22c4189db",
+      "name": "저장된 청크 결과 정리",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5856,
         2208
       ]
     }
@@ -402,7 +463,7 @@
       "main": [
         [
           {
-            "node": "BE3 공통 응답 만들기",
+            "node": "청크 DB 저장 행 만들기",
             "type": "main",
             "index": 0
           }
@@ -436,6 +497,39 @@
         [
           {
             "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "청크 DB 저장 행 만들기": {
+      "main": [
+        [
+          {
+            "node": "PostgreSQL Upsert job_chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PostgreSQL Upsert job_chunks": {
+      "main": [
+        [
+          {
+            "node": "저장된 청크 결과 정리",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "저장된 청크 결과 정리": {
+      "main": [
+        [
+          {
+            "node": "BE3 공통 응답 만들기",
             "type": "main",
             "index": 0
           }
