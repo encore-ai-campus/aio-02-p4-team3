@@ -2,8 +2,6 @@
 
 이 폴더에 n8n에서 내보낸 워크플로우 JSON과 Mock Sub-workflow를 역할별 하위 폴더로 저장합니다.
 
-현재는 BE1 Main과 BE2·BE3 Sub-workflow의 스켈레톤 JSON이 있습니다. 외부 API, DB, 임베딩·벡터 검색은 아직 연결하지 않았습니다.
-
 ## 추가 방법
 
 1. n8n에서 워크플로우를 만듭니다.
@@ -39,7 +37,7 @@ workflows/
 
 - `mock/common-input-contract.json`: BE1이 BE2·BE3에 전달하는 기본 입력 구조
 - `mock/inputs/`: 기업정보·재무·유사기업·공고검색·공고생성·수집적재 입력 예시
-- `mock/expected/`: 스켈레톤 상태와 부분 실패의 예상 출력 예시
+- `mock/expected/`: 예상 출력 예시
 
 BE2·BE3를 단독 테스트할 때는 `mock/inputs/`의 JSON을 임시 Code 노드 또는 Edit Fields 노드의 입력으로 사용합니다. 자세한 실행 방법은 `mock/README.md`를 참고합니다.
 
@@ -49,7 +47,7 @@ BE2와 BE3는 `Execute Workflow Trigger`로 시작하는 Sub-workflow 형태입�
 
 BE1은 Chat Model Credential과 Tavily/BE2/BE3 Workflow Tool ID를 설정해야 실제로 호출할 수 있습니다.
 
-## 스켈레톤 흐름
+## WorkFlow 흐름
 
 ### BE2 기업 분석
 
