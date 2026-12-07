@@ -1,0 +1,20 @@
+[
+  {
+    "company_id": "22ad1c21-d7f6-43be-b90e-68571c9b2b4f",
+    "crno": "1101110041642",
+    "business_number": "2028114701",
+    "company_name": "대일산업홀딩스(주)",
+    "corp_name_en": "THE DAEIL INDUSTRIAL CO.,LTD",
+    "ceo_name": "김완신",
+    "establish_date": "1955-05-17T14:30:00.000Z",
+    "industry_code": null,
+    "address": "서울특별시 중구 남대문로1가 18",
+    "employee_count": 0,
+    "business_summary": null,
+    "source_system": "fsc_corp_basic",
+    "source_url": "https://apis.data.go.kr/1160100/service/GetCorpBasicInfoService_V2/getCorpOutline_V2",
+    "as_of_date": null,
+    "collected_at": "2026-12-06T04:48:10.200Z",
+    "identity_status": "confirmed"
+  }
+]

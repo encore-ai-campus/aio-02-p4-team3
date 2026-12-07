@@ -1,0 +1,48 @@
+[
+  {
+    "output": "## 대일산업홀딩스(주) 공식 기본정보\n\n기업 기본정보 DB에서 조회한 내용입니다.\n\n| 항목 | 정보 |\n|---|---|\n| 법인명 | 대일산업홀딩스(주) |\n| 영문명 | THE DAEIL INDUSTRIAL CO.,LTD |\n| 대표자 | 김완신 |\n| 설립일 | 1955년 5월 17일 |\n| 법인등록번호 | 110111-0041642 |\n| 사업자등록번호 | 202-81-14701 |\n| 조회된 주소 | 서울특별시 중구 남대문로1가 18 |\n\n**업종과 사업내용은 공식 조회 결과에 기재되어 있지 않습니다.** 직원 수는 DB에 0으로 표시되어 있으나, 실제 직원이 없다는 의미로 단정할 수는 없습니다.\n\n출처: [금융위원회 기업기본정보 API](https://apis.data.go.kr/1160100/service/GetCorpBasicInfoService_V2/getCorpOutline_V2)\n\n참고로 검색 결과의 일부 기업정보 사이트에는 다른 주소가 표시되어 있어 주소 정보는 추가 확인이 필요합니다.",
+    "ok": true,
+    "trace_id": "trace-1796621995666-5e7747b68f3ff",
+    "workflow_id": "BE1-MAIN",
+    "data": {
+      "answer": "## 대일산업홀딩스(주) 공식 기본정보\n\n기업 기본정보 DB에서 조회한 내용입니다.\n\n| 항목 | 정보 |\n|---|---|\n| 법인명 | 대일산업홀딩스(주) |\n| 영문명 | THE DAEIL INDUSTRIAL CO.,LTD |\n| 대표자 | 김완신 |\n| 설립일 | 1955년 5월 17일 |\n| 법인등록번호 | 110111-0041642 |\n| 사업자등록번호 | 202-81-14701 |\n| 조회된 주소 | 서울특별시 중구 남대문로1가 18 |\n\n**업종과 사업내용은 공식 조회 결과에 기재되어 있지 않습니다.** 직원 수는 DB에 0으로 표시되어 있으나, 실제 직원이 없다는 의미로 단정할 수는 없습니다.\n\n출처: [금융위원회 기업기본정보 API](https://apis.data.go.kr/1160100/service/GetCorpBasicInfoService_V2/getCorpOutline_V2)\n\n참고로 검색 결과의 일부 기업정보 사이트에는 다른 주소가 표시되어 있어 주소 정보는 추가 확인이 필요합니다.",
+      "company_analysis": {
+        "ok": true,
+        "data": {
+          "companies": [
+            {
+              "company_id": "22ad1c21-d7f6-43be-b90e-68571c9b2b4f",
+              "crno": "1101110041642",
+              "business_number": "2028114701",
+              "company_name": "대일산업홀딩스(주)",
+              "corp_name_en": "THE DAEIL INDUSTRIAL CO.,LTD",
+              "ceo_name": "김완신",
+              "establish_date": "1955-05-17T14:30:00.000Z",
+              "industry_code": null,
+              "address": "서울특별시 중구 남대문로1가 18",
+              "employee_count": 0,
+              "business_summary": null,
+              "source_system": "fsc_corp_basic",
+              "source_url": "https://apis.data.go.kr/1160100/service/GetCorpBasicInfoService_V2/getCorpOutline_V2",
+              "as_of_date": null,
+              "collected_at": "2026-12-06T04:48:10.200Z",
+              "identity_status": "confirmed"
+            }
+          ],
+          "count": 1,
+          "lookup": {
+            "company_id": null,
+            "crno": null,
+            "company_name": "대일산업홀딩스"
+          }
+        }
+      }
+    },
+    "warnings": [],
+    "evidence": [],
+    "error": null,
+    "metrics": {
+      "duration_ms": 12465
+    }
+  }
+]

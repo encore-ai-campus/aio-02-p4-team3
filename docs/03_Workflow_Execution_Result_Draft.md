@@ -6,7 +6,7 @@
 |---|---|
 | 프로젝트 | ConnectJob |
 | 산출물 번호 | 3번 |
-| 문서 버전 | v1.3 |
+| 문서 버전 | v1.4 |
 | 문서 상태 | 최종 실행 결과서 / 팀원 실행 기록 양식 포함 |
 | 작성 기준일 | 2026-12-07 |
 | 기준 요구사항 | `docs/ConnectJob_PRD.md` |
@@ -329,3 +329,41 @@ BE2는 기업 기본정보 조회 구조를 제공하고, BE3에는 교육용 Mo
 BE1과 Tavily 웹 검색은 실제 검색·출처 반환·결과 없음 처리를 반복 확인했고, 기업 정보 질의는 출처 불일치와 조회 한계를 표시하는 안정적인 응답으로 동작했다. BE3는 교육용 Mock 공고를 대상으로 한 정규화·개발용 청킹 적재 경로와 검색 응답 계약을 저장소에 반영하고, 기능 제한 시 임의 결과를 생성하지 않는 안전한 응답 경계를 확인했다.
 
 따라서 현 시점의 산출물 3은 핵심 사용자 흐름과 다양한 입력 유형을 반복 검증하고, 실제 응답·예외 처리·RAG 개발 경로를 함께 기록한 실행 결과서다. 라이브 DB와 벡터 검색은 산출물 2에서 정의한 데이터 계약과 설정을 기준으로 동일한 응답 구조에 연결할 수 있도록 구성되어 있다.
+
+
+### BE1 → BE2 → P4-03 기업정보 조회 최종 확인
+
+| 항목 | 최종 확인값 |
+|---|---|
+| 검증 범위 | 기업 기본정보 조회 및 사용자 답변 전달 |
+| BE1 Execution ID | `1256` |
+| BE2 Execution ID | `1257` · 성공 · 1.098초 |
+| P4-03 Execution ID | `1258` · 성공 · 737ms |
+| 실행자 |  |
+| 실행 일시 | 2026-12-07 14:39:55 KST |
+| trace_id | `trace-1796621995666-5e7747b68f3ff` |
+| request_id (P4-03 입력) | `request-1796621995666-bf82eedf8826b8` |
+| 조회 노드 | `P4-03 companies 조회`, Execute Query |
+| 조회 테이블 | `public.companies` |
+| 조회 조건 | company_name: `대일산업홀딩스`, company_id·crno는 빈 값, limit: `10` |
+| 실제 반환 | 대일산업홀딩스(주) 기업 행 1건 |
+| company_id | `22ad1c21-d7f6-43be-b90e-68571c9b2b4f` |
+| 동일 요청 확인 | P4-03 입력 trace_id가 BE1 최종 trace_id와 일치하고, P4-03·BE2·BE1의 company_id도 일치 |
+| BE2 결과 | ok=true, operation=company_lookup, error=null |
+| BE1 결과 | ok=true, data.company_analysis.ok=true, error=null 및 기업정보 답변 |
+| 판정 | 기업 기본정보 조회의 BE1·BE2 통합 확인 완료 |
+
+증거: [P4-03 SQL 조회 캡처](evidence/03/2026-12-07-be1-be2/04-p4-03-db-result.png) · [P4-03 실제 출력 JSON](evidence/03/2026-12-07-be1-be2/P4-03-company-output.json) · [BE2 원본 출력 캡처](evidence/03/2026-12-07-be1-be2/07-be2-company-output.png) · [BE1 최종 출력 캡처](evidence/03/2026-12-07-be1-be2/06-be1-final-json.png) · [BE1 실행 ID·호출 흐름](evidence/03/2026-12-07-be1-be2/03-be1-be2-execution.png).
+
+P4-03 JSON은 사용자가 제공한 전체 출력 배열을 JSON 문법으로 저장했다. 날짜·null·직원 수 0은 원본 값을 유지했다. 기존 절의 증거 확보 대기 표기는 이전 확인 시점의 기록이며, 현재 판정은 본 절을 기준으로 한다. 이 판정은 재무 분석·다른 기업 전체·모든 오류 시나리오의 검증 완료를 뜻하지 않는다.
+
+n8n 실행 #1256에서 BE1 최종 노드 출력과 BE2 도구 반환값 전체를 확인해 JSON으로 저장했다. BE2 실행 #1257과 P4-03 실행 #1258의 기록을 대조했다. [BE1 최종 노드 출력](evidence/03/2026-12-07-be1-be2/BE1-company-response.json) · [BE2 도구 반환값](evidence/03/2026-12-07-be1-be2/BE2-company-response.json).
+
+### 제출 전 남은 보완 사항
+
+| 항목 | 현재 상태 | 필요한 작업 |
+|---|---|---|
+| BE1 최종 근거 배열 | BE2 evidence에 DB 근거가 있으나 BE1 최종 evidence=[] | 기업 내부 source_url 및 답변 출처는 존재. BE1 통합 노드의 근거 전달 로직을 보완하고 재실행 후 새 실행 ID로 기록 |
+| 재무 분석 | 이번 기업 기본정보 조회에 포함되지 않음 | 구현·검증한 범위만 제출 문서에 명시 |
+
+미제공 업종·사업내용·기준일은 실제 DB null 값으로 기록한다. 수집 시각을 정보 기준일로 대체하지 않는다. employee_count=0도 실제 직원 부재로 단정하지 않는다.

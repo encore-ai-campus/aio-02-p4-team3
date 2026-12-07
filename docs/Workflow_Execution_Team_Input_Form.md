@@ -215,3 +215,41 @@ BE3 연동 전까지는 T-004와 T-005를 연계 필요 상태로 기록하고, 
 | T-007 | RAG 설정값을 요청했지만 채용공고 조회 결과를 확인할 수 없다는 응답만 반환 | BE3 연계 필요 |
 
 4차 회차에서도 응답 형식은 정상적으로 유지되었지만, BE3 미연동으로 인해 채용공고 데이터·RAG 설정값·유사도 수치는 계속 누락되었다.
+
+
+### BE1 → BE2 → P4-03 기업정보 조회 최종 확인
+
+| 항목 | 최종 확인값 |
+|---|---|
+| 검증 범위 | 기업 기본정보 조회 및 사용자 답변 전달 |
+| BE1 Execution ID | `1256` |
+| BE2 Execution ID | `1257` · 성공 · 1.098초 |
+| P4-03 Execution ID | `1258` · 성공 · 737ms |
+| 실행자 |  |
+| 실행 일시 | 2026-12-07 14:39:55 KST |
+| trace_id | `trace-1796621995666-5e7747b68f3ff` |
+| request_id (P4-03 입력) | `request-1796621995666-bf82eedf8826b8` |
+| 조회 노드 | `P4-03 companies 조회`, Execute Query |
+| 조회 테이블 | `public.companies` |
+| 조회 조건 | company_name: `대일산업홀딩스`, company_id·crno는 빈 값, limit: `10` |
+| 실제 반환 | 대일산업홀딩스(주) 기업 행 1건 |
+| company_id | `22ad1c21-d7f6-43be-b90e-68571c9b2b4f` |
+| 동일 요청 확인 | P4-03 입력 trace_id가 BE1 최종 trace_id와 일치하고, P4-03·BE2·BE1의 company_id도 일치 |
+| BE2 결과 | ok=true, operation=company_lookup, error=null |
+| BE1 결과 | ok=true, data.company_analysis.ok=true, error=null 및 기업정보 답변 |
+| 판정 | 기업 기본정보 조회의 BE1·BE2 통합 확인 완료 |
+
+증거: [P4-03 SQL 조회 캡처](evidence/03/2026-12-07-be1-be2/04-p4-03-db-result.png) · [P4-03 실제 출력 JSON](evidence/03/2026-12-07-be1-be2/P4-03-company-output.json) · [BE2 원본 출력 캡처](evidence/03/2026-12-07-be1-be2/07-be2-company-output.png) · [BE1 최종 출력 캡처](evidence/03/2026-12-07-be1-be2/06-be1-final-json.png) · [BE1 실행 ID·호출 흐름](evidence/03/2026-12-07-be1-be2/03-be1-be2-execution.png).
+
+P4-03 JSON은 사용자가 제공한 전체 출력 배열을 JSON 문법으로 저장했다. 날짜·null·직원 수 0은 원본 값을 유지했다. 기존 절의 증거 확보 대기 표기는 이전 확인 시점의 기록이며, 현재 판정은 본 절을 기준으로 한다. 이 판정은 재무 분석·다른 기업 전체·모든 오류 시나리오의 검증 완료를 뜻하지 않는다.
+
+n8n 실행 #1256에서 BE1 최종 노드 출력과 BE2 도구 반환값 전체를 확인해 JSON으로 저장했다. BE2 실행 #1257과 P4-03 실행 #1258의 기록을 대조했다. [BE1 최종 노드 출력](evidence/03/2026-12-07-be1-be2/BE1-company-response.json) · [BE2 도구 반환값](evidence/03/2026-12-07-be1-be2/BE2-company-response.json).
+
+### 제출 전 남은 보완 사항
+
+| 항목 | 현재 상태 | 필요한 작업 |
+|---|---|---|
+| BE1 최종 근거 배열 | BE2 evidence에 DB 근거가 있으나 BE1 최종 evidence=[] | 기업 내부 source_url 및 답변 출처는 존재. BE1 통합 노드의 근거 전달 로직을 보완하고 재실행 후 새 실행 ID로 기록 |
+| 재무 분석 | 이번 기업 기본정보 조회에 포함되지 않음 | 구현·검증한 범위만 제출 문서에 명시 |
+
+미제공 업종·사업내용·기준일은 실제 DB null 값으로 기록한다. 수집 시각을 정보 기준일로 대체하지 않는다. employee_count=0도 실제 직원 부재로 단정하지 않는다.
