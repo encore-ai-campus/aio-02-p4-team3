@@ -345,6 +345,10 @@ ConnectJob/
 │   └── *_Draft.md                       # 설계서·실행 결과서
 ├── mock/                                # 공통 계약·입력·응답·시나리오
 └── workflows/                           # n8n 워크플로우 정의
+    ├── main/                            # BE1 메인 오케스트레이터
+    ├── agents/                          # BE2·BE3 전문 에이전트
+    ├── data-pipelines/                  # P4 데이터 적재·조회 파이프라인
+    └── integrations/                    # Tavily 등 외부 연동
 ```
 
 <br>

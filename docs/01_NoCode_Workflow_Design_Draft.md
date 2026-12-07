@@ -40,9 +40,9 @@ ConnectJob은 사용자의 자연어 질의를 n8n Hosted Chat으로 받아 기�
 
 | 구분 | 현재 파일 | 현재 상태 | 실제 구현 여부 |
 |---|---|---|---|
-| 질의 오케스트레이터 Main | `workflows/be1-main-skeleton.json` | Chat 입력부터 응답까지의 메인 흐름 | LLM Credential과 Tool Workflow ID 설정 필요 |
-| 기업·재무 분석 | `workflows/be2-company-agent-skeleton.json` | 기업정보·재무·유사기업 분기 | API·DB 로직은 Placeholder |
-| 채용공고 RAG | `workflows/be3-job-rag-skeleton.json` | 검색·수집·정규화·임베딩 분기 | 실제 RAG 로직은 Placeholder |
+| 질의 오케스트레이터 Main | `workflows/main/be1-main-orchestrator.json` | Chat 입력부터 응답까지의 메인 흐름 | LLM Credential과 Tool Workflow ID 설정 필요 |
+| 기업·재무 분석 | `workflows/agents/be2-company-analysis-agent.json` | 기업정보·재무·유사기업 분기 | API·DB 로직은 Placeholder |
+| 채용공고 RAG | `workflows/agents/be3-job-rag-agent.json` | 검색·수집·정규화·임베딩 분기 | 실제 RAG 로직은 Placeholder |
 | Tavily | 질의 오케스트레이터의 `웹 검색 도구 (Tavily 연결 자리)` | Workflow Tool 연결 자리 | HTTP Request 기반 Sub-workflow 추가 필요 |
 
 현재 JSON은 n8n으로 Import할 수 있는 구조와 연결 뼈대를 제공하지만, 모든 외부 Credential과 실제 업무 로직이 연결된 실행 완성본은 아니다.
@@ -374,10 +374,10 @@ flowchart LR
 ## 11. Import 및 연결 절차
 
 1. n8n을 `http://localhost:5678`에서 연다.
-2. `be2-company-agent-skeleton.json`, `be3-job-rag-skeleton.json`을 먼저 Import한다.
+2. `agents/be2-company-analysis-agent.json`, `agents/be3-job-rag-agent.json`을 먼저 Import한다.
 3. 각 Sub-workflow를 저장하고 실제 Workflow ID를 확인한다.
 4. Tavily Sub-workflow를 만들고 HTTP Request Credential과 API Key를 설정한다.
-5. `be1-main-skeleton.json`을 Import한다.
+5. `main/be1-main-orchestrator.json`을 Import한다.
 6. Chat Model Credential을 `채팅 모델 (Credential 설정 필요)`에 연결한다.
 7. 질의 오케스트레이터의 세 Workflow Tool에서 Placeholder Workflow ID를 실제 ID로 교체한다.
 8. Hosted Chat에서 기본 질의, 기업 질의, 재무 질의, 채용공고 질의를 순서대로 테스트한다.
@@ -440,9 +440,9 @@ flowchart LR
 ## 부록 A. 관련 파일
 
 - 요구사항: `docs/ConnectJob_PRD.md`
-- 질의 오케스트레이터 스켈레톤: `workflows/be1-main-skeleton.json`
-- 기업·재무 분석 스켈레톤: `workflows/be2-company-agent-skeleton.json`
-- 채용공고 RAG 스켈레톤: `workflows/be3-job-rag-skeleton.json`
+- 질의 오케스트레이터: `workflows/main/be1-main-orchestrator.json`
+- 기업·재무 분석 에이전트: `workflows/agents/be2-company-analysis-agent.json`
+- 채용공고 RAG 에이전트: `workflows/agents/be3-job-rag-agent.json`
 - 워크플로우 관리 규칙: `workflows/README.md`
 
 ## TODO: 추가 반영 항목
