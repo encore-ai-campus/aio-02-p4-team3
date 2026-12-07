@@ -413,7 +413,7 @@
       "main": [
         [
           {
-            "node": "PostgreSQL에서 교육용 공고 읽기",
+            "node": "PostgreSQL Select search_jobs",
             "type": "main",
             "index": 0
           }
@@ -431,7 +431,7 @@
         ]
       ]
     },
-    "PostgreSQL에서 교육용 공고 읽기": {
+    "PostgreSQL Select search_jobs": {
       "main": [
         [
           {
